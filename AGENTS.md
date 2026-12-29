@@ -39,6 +39,7 @@ on the server, ESM on the client, semicolons).
 | Path | Role |
 |---|---|
 | `server/index.js` | Config/env parsing, HTTP or HTTPS listener, graceful shutdown |
+| `server/host.js` | Safe bind-host resolution (`LARDER_HOST`, ignores shell `HOST` hostname) |
 | `server/app.js` | Express assembly, security headers/CSP, CSRF + JSON checks, API mount, errors |
 | `server/db.js` | Schema (`users`, `sessions`, `products`, `stock_movements`), `withTransaction` |
 | `server/auth.js` | scrypt passwords, session tokens/cookies, auth middleware |
@@ -57,7 +58,7 @@ on the server, ESM on the client, semicolons).
 | `client/views/team.js` | Member list, add member, role toggle, password reset dialog |
 | `public/` | Static shell, CSS, icons, manifest, built `app.js` (gitignored) |
 | `scripts/` | esbuild script, cert generation/HTTPS helper, optional icon generator |
-| `tests/api.test.js`, `tests/signup.test.js` | Node test API/session suites |
+| `tests/api.test.js`, `tests/signup.test.js`, `tests/host.test.js` | Node test API/session/config suites |
 | `README.md` | User-facing setup, iPhone HTTPS, config, backups, troubleshooting |
 
 ## Architecture notes
@@ -81,6 +82,10 @@ on the server, ESM on the client, semicolons).
   is never cascaded away.
 - **Stats:** computed live from `products` + today's movements; `checkedInToday`
   / `checkedOutToday` use server-local midnight converted to UTC ISO.
+- **Bind address:** comes from `LARDER_HOST` (falling back to `0.0.0.0`). Do not
+  read bare `HOST` directly — shells export `HOST=<hostname>`, which makes
+  `server.listen()` fail with `EAI_ADDRFAMILY`. Legacy `HOST` is only accepted
+  from `server/host.js` when it is an IP literal or `localhost`.
 
 ## Hard invariants — do not regress these
 

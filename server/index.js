@@ -8,6 +8,7 @@ const path = require('node:path');
 
 const { openDatabase } = require('./db');
 const { createApp } = require('./app');
+const { resolveBindHost } = require('./host');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -50,7 +51,7 @@ function findLanAddresses() {
 
 const port = parsePort(process.env.PORT, 3000);
 const httpsPort = parsePort(process.env.HTTPS_PORT, 3443);
-const host = process.env.HOST || '0.0.0.0';
+const host = resolveBindHost(process.env);
 const dbPath = process.env.DB_PATH
   ? process.env.DB_PATH === ':memory:'
     ? ':memory:'
@@ -88,6 +89,18 @@ const app = createApp({
 const server = tls ? https.createServer(tls, app) : http.createServer(app);
 const activePort = tls ? httpsPort : port;
 const protocol = tls ? 'https' : 'http';
+
+server.on('error', (err) => {
+  console.error(`\n  Could not listen on ${host}:${activePort}: ${err.message}`);
+  if (err.code === 'EADDRINUSE') {
+    console.error('  That port is already in use. Stop the other process or set PORT / HTTPS_PORT.');
+  } else if (err.code === 'EACCES') {
+    console.error('  Permission denied. Use a port above 1024 or run with sufficient privileges.');
+  } else if (err.code === 'EAI_ADDRFAMILY' || err.code === 'EAI_NONAME') {
+    console.error('  The bind address could not be resolved. Set LARDER_HOST to an IP address such as 0.0.0.0.');
+  }
+  process.exit(1);
+});
 
 server.listen(activePort, host, () => {
   console.log('\n  Larder is ready.\n');

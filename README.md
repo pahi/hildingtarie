@@ -113,7 +113,7 @@ Copy `.env.example` to `.env` and adjust as needed. Environment variables:
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP port |
-| `HOST` | `0.0.0.0` | Interface to bind (use `127.0.0.1` if a local proxy only should reach it) |
+| `LARDER_HOST` | `0.0.0.0` | Interface/address to bind (use `127.0.0.1` if a local proxy only should reach it). Bare `HOST` is ignored unless it is an IP literal or `localhost`, because shells commonly export `HOST=<hostname>`. |
 | `DB_PATH` | `./data/larder.sqlite` | SQLite database file (relative paths resolve from the project folder) |
 | `HTTPS_PORT` | `3443` | HTTPS port when started with `npm run https` or `HTTPS=1` |
 | `HTTPS` | unset | Set to `1` to serve HTTPS directly with `TLS_CERT`/`TLS_KEY` |
@@ -187,3 +187,4 @@ The browser bundle is built with esbuild and is ignored by git; `npm start`, `np
 - **Barcode not recognised** — use good light, hold the code 15–20 cm away so it fills a good part of the viewfinder, or try **Scan from photo**. If the label is damaged, type the digits by hand.
 - **A new item is not found after scanning** — when a scanned code is unknown, Larder asks you to name it and checks it in first; afterwards it is linked to that code for everyone.
 - **Can't sign in** — usernames are case-insensitive. An admin can reset a forgotten password from the Team page.
+- **`EAI_ADDRFAMILY` / cannot listen on a hostname** — Larder binds with `LARDER_HOST` (default `0.0.0.0`), not the bare `HOST` environment variable that some shells set to the machine's hostname. Put `LARDER_HOST=0.0.0.0` in `.env` if you want to set it explicitly.
