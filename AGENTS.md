@@ -57,7 +57,7 @@ on the server, ESM on the client, semicolons).
 | `client/views/activity.js` | Day-grouped movement timeline + pagination |
 | `client/views/team.js` | Member list, add member, role toggle, password reset dialog |
 | `public/` | Static shell, CSS, icons, manifest, built `app.js` (gitignored) |
-| `scripts/` | esbuild script, cert generation/HTTPS helper, optional icon generator |
+| `scripts/` | esbuild script, cert generation/HTTPS helper, optional icon generator, FreeBSD `larder.rc` service script |
 | `tests/api.test.js`, `tests/signup.test.js`, `tests/host.test.js`, `tests/base-path.test.js` | Node test API/session/config/subpath suites |
 | `README.md` | User-facing setup, iPhone HTTPS, config, backups, troubleshooting |
 

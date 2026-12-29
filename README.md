@@ -90,6 +90,34 @@ location /hildingtarie/ {
 `BASE_PATH=/` is the default for root hosting. Asset URLs are relative by default, so a stripped-prefix subpath with a trailing slash also works without extra configuration, but setting `BASE_PATH` is recommended for subpath deployments (and required when the public URL has no trailing slash or the prefix is forwarded intact).
 
 
+### Running as a FreeBSD rc.d service
+
+`scripts/larder.rc` is a FreeBSD `rc.subr` script that starts the Node server under FreeBSD's `daemon(8)` supervisor, appends output to `/var/log/larder.log`, and runs `npm run build` before each start by default.
+
+```bash
+install -m 755 /opt/hildingtarie/scripts/larder.rc /usr/local/etc/rc.d/larder
+sysrc larder_enable=YES
+service larder start
+service larder status
+tail -f /var/log/larder.log
+```
+
+It defaults to `/opt/hildingtarie`, `/usr/local/bin/node`, `/usr/local/bin/npm`, `/var/log/larder.log`, and `larder_user=root`. Override any setting with `sysrc`, for example `sysrc larder_user=larder`, `sysrc larder_build=NO`.
+
+To run as an unprivileged user instead of root:
+
+```bash
+pw groupadd larder
+pw useradd larder -g larder -m -d /var/db/larder -s /usr/sbin/nologin -c "Larder service"
+install -d -m 750 -o larder -g larder /opt/hildingtarie/data
+chown larder:larder /opt/hildingtarie/.env   # if the file exists
+sysrc larder_user=larder
+service larder restart
+```
+
+Stop with `service larder stop` (sends `SIGTERM` to Node so the server shuts down gracefully). If you use a dedicated user and HTTPS certificates in `.cert/`, make sure that user can read them, or keep using the reverse-proxy HTTPS setup above.
+
+
 ---
 
 ## Using Larder
