@@ -144,6 +144,15 @@ on the server, ESM on the client, semicolons).
     `public/index.html`, use `assetUrl()`/`apiUrl()` in `client/core.js`, and use
     relative URLs in the web manifest. `BASE_PATH` (e.g. `/hildingtarie/`) must
     work with proxies that both strip and preserve the prefix.
+12. **Classify ZXing misses with `instanceof`, never `error.name`.** esbuild
+    minifies class/constructor names in the production bundle, so
+    `NotFoundException`/`ChecksumException`/`FormatException` do not have their
+    original `.name` strings. `isScanMiss()` in `client/scanner.js` checks
+    `instanceof` against the imported classes (same module instances as
+    `BrowserMultiFormatReader`). Breaking this makes the camera stop on the
+    first empty frame and makes photo decoding abort after the first rotation
+    miss, showing the raw “No MultiFormat Readers…” message. Use an explicit
+    custom error name (`PhotoNoCodeError`) for UI-facing “no code found”.
 
 ## Validation and API conventions
 
@@ -177,10 +186,11 @@ on the server, ESM on the client, semicolons).
   with Playwright using generated EAN-13/QR images (photo path), a synthetic Y4M
   barcode video for the live camera path, and mobile/desktop responsive checks.
   For client changes, rebuild (`npm run build`) and manually verify: setup/login,
-  photo + live scan (or mock `getUserMedia`), check in/out, inventory filters,
-  archive/restore, activity, team, sign-out/log-in, no horizontal overflow at
-  phone and desktop widths, and a subpath proxy check with both prefix-stripping
-  and prefix-preserving routing.
+  photo + live scan (or mock `getUserMedia` with blank frames before the code,
+  to prove transient misses don't stop the camera), rotated 90°/180°/270° photos
+  and a blank photo, check in/out, inventory filters, archive/restore, activity,
+  team, sign-out/log-in, no horizontal overflow at phone and desktop widths, and
+  a subpath proxy check with both prefix-stripping and prefix-preserving routing.
 - Cert helper sanity: `npm run cert` twice must keep the same CA fingerprint and
   change only the server cert serial; `openssl verify -CAfile .cert/ca.pem
   .cert/server.pem` must pass; `npm run https` should answer `GET /api/health`

@@ -1,5 +1,5 @@
 import { BrowserMultiFormatReader } from '@zxing/browser';
-import { BarcodeFormat, DecodeHintType } from '@zxing/library';
+import { BarcodeFormat, ChecksumException, DecodeHintType, FormatException, NotFoundException } from '@zxing/library';
 
 const VIDEO_FORMATS = [
   BarcodeFormat.QR_CODE,
@@ -28,7 +28,12 @@ const READER_OPTIONS = {
   tryPlayVideoTimeout: 8000
 };
 
-const IGNORABLE_SCAN_ERRORS = new Set(['NotFoundException', 'ChecksumException', 'FormatException']);
+// Exception class names are minified by esbuild, so never classify ZXing
+// misses by error.name/string. Use instanceof against the imported classes;
+// these are the same module instances used by BrowserMultiFormatReader.
+function isScanMiss(err) {
+  return err instanceof NotFoundException || err instanceof ChecksumException || err instanceof FormatException;
+}
 
 /**
  * Camera barcode / QR scanner backed by ZXing.
@@ -159,7 +164,7 @@ export class BarcodeScanner {
       return;
     }
 
-    if (error && !IGNORABLE_SCAN_ERRORS.has(error.name)) {
+    if (error && !isScanMiss(error)) {
       // The ZXing scan loop stops itself on unexpected errors.
       this.generation++;
       this.controls = null;
@@ -279,11 +284,16 @@ export class BarcodeScanner {
           return result.getText();
         } catch (err) {
           lastError = err;
-          if (IGNORABLE_SCAN_ERRORS.has(err && err.name)) continue;
+          if (isScanMiss(err)) continue;
           throw err;
         }
       }
-      throw lastError || new Error('No barcode or QR code was found in that photo.');
+      if (!lastError || isScanMiss(lastError)) {
+        const noCode = new Error('No barcode or QR code was found in that photo.');
+        noCode.name = 'PhotoNoCodeError';
+        throw noCode;
+      }
+      throw lastError;
     } finally {
       URL.revokeObjectURL(url);
     }

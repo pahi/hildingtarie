@@ -253,7 +253,7 @@ async function handlePhotoSelected(file) {
     }
     await handleScannedCode(code);
   } catch (err) {
-    const noCode = err && ['NotFoundException', 'ChecksumException', 'FormatException'].includes(err.name);
+    const noCode = Boolean(err && err.name === 'PhotoNoCodeError');
     if (noCode) {
       showScannerMessage(
         'No barcode or QR code was found in that photo. Try a sharper photo with the code filling more of the frame.'
