@@ -1,0 +1,124 @@
+'use strict';
+
+const fs = require('node:fs');
+const http = require('node:http');
+const https = require('node:https');
+const os = require('node:os');
+const path = require('node:path');
+
+const { openDatabase } = require('./db');
+const { createApp } = require('./app');
+
+const ROOT = path.join(__dirname, '..');
+
+function envBool(name, fallback = false) {
+  const value = process.env[name];
+  if (value === undefined || value === '') return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(String(value).toLowerCase());
+}
+
+function parsePort(value, fallback) {
+  if (value === undefined || value === '') return fallback;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 65535) {
+    throw new Error(`Invalid port: ${value}`);
+  }
+  return n;
+}
+
+function parseTrustProxy(value) {
+  if (value === undefined || value === '' || ['0', 'false', 'off'].includes(String(value).toLowerCase())) return 0;
+  if (['1', 'true', 'on'].includes(String(value).toLowerCase())) return 1;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function parseCookieSecure(value) {
+  if (value === undefined || value === '' || String(value).toLowerCase() === 'auto') return undefined;
+  return ['1', 'true', 'yes', 'on'].includes(String(value).toLowerCase());
+}
+
+function findLanAddresses() {
+  const addresses = [];
+  for (const entries of Object.values(os.networkInterfaces())) {
+    for (const entry of entries || []) {
+      if (entry.family === 'IPv4' && !entry.internal) addresses.push(entry.address);
+    }
+  }
+  return [...new Set(addresses)];
+}
+
+const port = parsePort(process.env.PORT, 3000);
+const httpsPort = parsePort(process.env.HTTPS_PORT, 3443);
+const host = process.env.HOST || '0.0.0.0';
+const dbPath = process.env.DB_PATH
+  ? process.env.DB_PATH === ':memory:'
+    ? ':memory:'
+    : path.resolve(ROOT, process.env.DB_PATH)
+  : path.join(ROOT, 'data', 'larder.sqlite');
+const allowSignups = envBool('ALLOW_SIGNUPS', false);
+const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
+const cookieSecure = parseCookieSecure(process.env.COOKIE_SECURE);
+
+let tls;
+const httpsRequested = envBool('HTTPS', false) || Boolean(process.env.TLS_CERT || process.env.TLS_KEY);
+if (httpsRequested) {
+  const certPath = process.env.TLS_CERT
+    ? path.resolve(ROOT, process.env.TLS_CERT)
+    : path.join(ROOT, '.cert', 'fullchain.pem');
+  const keyPath = process.env.TLS_KEY ? path.resolve(ROOT, process.env.TLS_KEY) : path.join(ROOT, '.cert', 'server-key.pem');
+  if (!fs.existsSync(certPath) || !fs.existsSync(keyPath)) {
+    console.error(
+      `\nHTTPS was requested but the certificate files were not found:\n  ${certPath}\n  ${keyPath}\n\nRun "npm run cert" first, or use "npm run https".\n`
+    );
+    process.exit(1);
+  }
+  tls = { cert: fs.readFileSync(certPath), key: fs.readFileSync(keyPath) };
+}
+
+const db = openDatabase(dbPath);
+const app = createApp({
+  db,
+  allowSignups,
+  trustProxy,
+  cookieSecure,
+  publicDir: path.join(ROOT, 'public')
+});
+
+const server = tls ? https.createServer(tls, app) : http.createServer(app);
+const activePort = tls ? httpsPort : port;
+const protocol = tls ? 'https' : 'http';
+
+server.listen(activePort, host, () => {
+  console.log('\n  Larder is ready.\n');
+  console.log(`  Local:   ${protocol}://localhost:${activePort}`);
+  if (host === '0.0.0.0' || host === '::') {
+    for (const address of findLanAddresses()) {
+      console.log(`  Network: ${protocol}://${address}:${activePort}`);
+    }
+  }
+  console.log(`  Database: ${dbPath}`);
+  if (!tls) {
+    console.log(
+      '\n  Note: the iPhone camera requires a secure page (HTTPS).\n  For phone scanning run "npm run https", or put Larder behind an HTTPS tunnel/proxy.\n'
+    );
+  }
+});
+
+let shuttingDown = false;
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\n  ${signal} received, shutting down…`);
+  server.close(() => {
+    try {
+      db.close();
+    } catch {
+      // ignore
+    }
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 5000).unref();
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

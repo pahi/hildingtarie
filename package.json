@@ -1,0 +1,32 @@
+{
+  "name": "larder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Larder — a multi-user home inventory with camera barcode and QR scanning.",
+  "main": "server/index.js",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:watch": "node scripts/build.mjs --watch",
+    "dev": "npm run build && node --env-file-if-exists=.env --watch server/index.js",
+    "prestart": "npm run build",
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "prehttps": "npm run build",
+    "start:https": "bash scripts/https.sh",
+    "https": "bash scripts/https.sh",
+    "cert": "bash scripts/generate-cert.sh",
+    "pretest": "npm run build",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

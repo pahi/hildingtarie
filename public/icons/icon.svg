@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Larder">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#356f4b"/>
+      <stop offset="1" stop-color="#1d472f"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="436" cy="70" r="132" fill="#ffffff" opacity="0.055"/>
+  <ellipse cx="256" cy="430" rx="112" ry="24" fill="#173a26" opacity="0.55"/>
+  <path d="M330 158c26-28 66-54 120-60 0 34-12 64-38 82-24 17-54 22-88 18z" fill="#a9c88f"/>
+  <path d="M332 156c24 4 52 0 78-12" fill="none" stroke="#356f4b" stroke-width="5" stroke-linecap="round" opacity="0.45"/>
+  <rect x="156" y="190" width="200" height="230" rx="48" fill="#f8f2e1"/>
+  <rect x="176" y="144" width="160" height="68" rx="31" fill="#efe6d0"/>
+  <rect x="176" y="188" width="160" height="10" rx="5" fill="#e5dbc3"/>
+  <rect x="170" y="248" width="9" height="96" rx="4.5" fill="#ffffff" opacity="0.45"/>
+  <g fill="#283b2b">
+    <rect x="199" y="291" width="8" height="48" rx="2"/>
+    <rect x="210" y="291" width="4" height="48" rx="2"/>
+    <rect x="217" y="291" width="8" height="48" rx="2"/>
+    <rect x="228" y="291" width="8" height="48" rx="2"/>
+    <rect x="239" y="291" width="4" height="48" rx="2"/>
+    <rect x="246" y="291" width="8" height="48" rx="2"/>
+    <rect x="257" y="291" width="4" height="48" rx="2"/>
+    <rect x="264" y="291" width="4" height="48" rx="2"/>
+    <rect x="271" y="291" width="8" height="48" rx="2"/>
+    <rect x="282" y="291" width="4" height="48" rx="2"/>
+    <rect x="289" y="291" width="8" height="48" rx="2"/>
+    <rect x="300" y="291" width="8" height="48" rx="2"/>
+    <rect x="311" y="291" width="4" height="48" rx="2"/>
+  </g>
+  <rect x="199" y="352" width="116" height="6" rx="3" fill="#283b2b" opacity="0.55"/>
+</svg>

@@ -1,0 +1,24 @@
+{
+  "name": "Larder — Home Inventory",
+  "short_name": "Larder",
+  "description": "A shared home inventory with iPhone barcode and QR camera scanning.",
+  "start_url": "/#/scan",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3efe5",
+  "theme_color": "#2f6b45",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
