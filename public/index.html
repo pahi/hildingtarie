@@ -10,12 +10,13 @@
     <meta name="apple-mobile-web-app-title" content="Larder">
     <meta name="description" content="A multi-user home inventory with barcode and QR camera scanning.">
     <title>Larder — Home inventory</title>
-    <link rel="manifest" href="/manifest.webmanifest">
-    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-    <link rel="icon" href="/icons/icon-32.png" type="image/png" sizes="32x32">
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="/styles.css">
-    <script src="/app.js" defer></script>
+    <!-- LARDER_BASE_META -->
+    <link rel="manifest" href="{{BASE}}manifest.webmanifest">
+    <link rel="icon" href="{{BASE}}icons/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="{{BASE}}icons/icon-32.png" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="{{BASE}}icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="{{BASE}}styles.css">
+    <script src="{{BASE}}app.js" defer></script>
   </head>
   <body>
     <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -151,7 +152,7 @@
 
     <div id="app">
       <div id="loading" class="loading-screen">
-        <img src="/icons/icon.svg" alt="" width="52" height="52">
+        <img src="{{BASE}}icons/icon.svg" alt="" width="52" height="52">
         <div class="loading-brand">Larder</div>
         <div class="spinner" aria-label="Loading"></div>
       </div>
@@ -161,7 +162,7 @@
       <div id="shell" class="shell" hidden>
         <aside class="sidebar">
           <a class="brand" href="#/scan" aria-label="Larder — scan">
-            <img src="/icons/icon.svg" alt="" width="36" height="36">
+            <img src="{{BASE}}icons/icon.svg" alt="" width="36" height="36">
             <span class="brand-name">Larder</span>
           </a>
           <nav class="side-nav" aria-label="Primary navigation">
@@ -194,7 +195,7 @@
         <div class="main-wrap">
           <header class="topbar">
             <a class="brand brand-mobile" href="#/scan" aria-label="Larder — scan">
-              <img src="/icons/icon.svg" alt="" width="32" height="32">
+              <img src="{{BASE}}icons/icon.svg" alt="" width="32" height="32">
               <span class="brand-name">Larder</span>
             </a>
             <a href="#/team" class="topbar-user" id="topbar-user" aria-label="Team and account"></a>

@@ -58,7 +58,7 @@ on the server, ESM on the client, semicolons).
 | `client/views/team.js` | Member list, add member, role toggle, password reset dialog |
 | `public/` | Static shell, CSS, icons, manifest, built `app.js` (gitignored) |
 | `scripts/` | esbuild script, cert generation/HTTPS helper, optional icon generator |
-| `tests/api.test.js`, `tests/signup.test.js`, `tests/host.test.js` | Node test API/session/config suites |
+| `tests/api.test.js`, `tests/signup.test.js`, `tests/host.test.js`, `tests/base-path.test.js` | Node test API/session/config/subpath suites |
 | `README.md` | User-facing setup, iPhone HTTPS, config, backups, troubleshooting |
 
 ## Architecture notes
@@ -86,6 +86,13 @@ on the server, ESM on the client, semicolons).
   read bare `HOST` directly — shells export `HOST=<hostname>`, which makes
   `server.listen()` fail with `EAI_ADDRFAMILY`. Legacy `HOST` is only accepted
   from `server/host.js` when it is an IP literal or `localhost`.
+- **Subpath hosting (`BASE_PATH`):** default `/` keeps asset URLs relative; when
+  configured (e.g. `/hildingtarie/`), `server/app.js` injects
+  `<meta name="larder-base">`, fills the `{{BASE}}` placeholders in
+  `public/index.html`, and strips a forwarded prefix from incoming URLs (so both
+  prefix-stripping and prefix-preserving proxies work). The client must build
+  asset/API URLs via `assetUrl()` / `apiUrl()` in `client/core.js`; never add a
+  root-absolute `/styles.css`, `/icons/...` or `/api/...` reference in HTML or JS.
 
 ## Hard invariants — do not regress these
 
@@ -131,6 +138,12 @@ on the server, ESM on the client, semicolons).
 10. **Build output is computed.** `public/app.js` and `.map` are gitignored; the
     npm scripts build before starting/testing. `npm start` on a fresh clone needs
     `npm install` first.
+11. **Subpath-safe URLs.** Never hardcode root-absolute static/API/media URLs
+    (`/styles.css`, `/icons/...`, `/api/...`) in HTML or client JS. Keep the
+    `{{BASE}}` placeholders and `<!-- LARDER_BASE_META -->` marker in
+    `public/index.html`, use `assetUrl()`/`apiUrl()` in `client/core.js`, and use
+    relative URLs in the web manifest. `BASE_PATH` (e.g. `/hildingtarie/`) must
+    work with proxies that both strip and preserve the prefix.
 
 ## Validation and API conventions
 
@@ -165,8 +178,9 @@ on the server, ESM on the client, semicolons).
   barcode video for the live camera path, and mobile/desktop responsive checks.
   For client changes, rebuild (`npm run build`) and manually verify: setup/login,
   photo + live scan (or mock `getUserMedia`), check in/out, inventory filters,
-  archive/restore, activity, team, sign-out/log-in and no horizontal overflow at
-  phone and desktop widths.
+  archive/restore, activity, team, sign-out/log-in, no horizontal overflow at
+  phone and desktop widths, and a subpath proxy check with both prefix-stripping
+  and prefix-preserving routing.
 - Cert helper sanity: `npm run cert` twice must keep the same CA fingerprint and
   change only the server cert serial; `openssl verify -CAfile .cert/ca.pem
   .cert/server.pem` must pass; `npm run https` should answer `GET /api/health`

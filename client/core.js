@@ -207,7 +207,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
   let res;
   try {
-    res = await fetch(`/api${path}`, { method, headers, body: payload });
+    res = await fetch(apiUrl(path), { method, headers, body: payload });
   } catch {
     const err = new Error('Could not reach the server. Check your connection and try again.');
     err.status = 0;
@@ -237,6 +237,18 @@ export async function api(path, { method = 'GET', body } = {}) {
     throw err;
   }
   return data;
+}
+
+const baseMeta = document.querySelector('meta[name="larder-base"]');
+const BASE_PREFIX = baseMeta && baseMeta.content ? baseMeta.content.replace(/\/$/, '') : '';
+
+export function assetUrl(relativePath) {
+  return BASE_PREFIX ? `${BASE_PREFIX}/${relativePath.replace(/^\//, '')}` : relativePath.replace(/^\//, '');
+}
+
+function apiUrl(path) {
+  if (BASE_PREFIX) return `${BASE_PREFIX}/api${path}`;
+  return new URL(`api${path}`, document.baseURI).toString();
 }
 
 export const dialogEl = $('#app-dialog');

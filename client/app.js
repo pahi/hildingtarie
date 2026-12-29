@@ -12,7 +12,8 @@ import {
   showToast,
   setFormError,
   setBusy,
-  closeDialog
+  closeDialog,
+  assetUrl
 } from './core.js';
 import { renderScanView, stopScanner } from './views/scan.js';
 import { renderInventoryView } from './views/inventory.js';
@@ -90,7 +91,7 @@ function renderShellUser() {
 function authHeroMarkup() {
   return `<section class="auth-hero">
     <div class="brand brand-auth">
-      <img src="/icons/icon.svg" alt="" width="40" height="40">
+      <img src="${assetUrl('icons/icon.svg')}" alt="" width="40" height="40">
       <span class="brand-name">Larder</span>
     </div>
     <div class="auth-hero-copy">

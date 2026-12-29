@@ -58,6 +58,7 @@ const dbPath = process.env.DB_PATH
     : path.resolve(ROOT, process.env.DB_PATH)
   : path.join(ROOT, 'data', 'larder.sqlite');
 const allowSignups = envBool('ALLOW_SIGNUPS', false);
+const basePath = process.env.BASE_PATH || process.env.LARDER_BASE_PATH || '/';
 const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
 const cookieSecure = parseCookieSecure(process.env.COOKIE_SECURE);
 
@@ -83,6 +84,7 @@ const app = createApp({
   allowSignups,
   trustProxy,
   cookieSecure,
+  basePath,
   publicDir: path.join(ROOT, 'public')
 });
 

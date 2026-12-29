@@ -1,5 +1,6 @@
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const { HttpError } = require('./errors');
@@ -10,16 +11,40 @@ const { createProductsRouter } = require('./routes/products');
 const { createStockRouter } = require('./routes/stock');
 const { createUsersRouter } = require('./routes/users');
 
+function normalizeBasePath(value) {
+  if (value === undefined || value === null) return '/';
+  let raw = String(value).trim();
+  if (!raw || raw === '/') return '/';
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
+    try {
+      raw = new URL(raw).pathname;
+    } catch {
+      return '/';
+    }
+  }
+  raw = raw.split(/[?#]/)[0];
+  if (!raw.startsWith('/')) raw = `/${raw}`;
+  raw = raw.replace(/\/{2,}/g, '/').replace(/\/+$/, '');
+  return raw ? `${raw}/` : '/';
+}
+
+function escapeAttr(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function createApp(options) {
   const {
     db,
     allowSignups = false,
     trustProxy = 0,
     cookieSecure = undefined,
+    basePath = '/',
     publicDir = path.join(__dirname, '..', 'public')
   } = options;
 
   const app = express();
+  const normalizedBasePath = normalizeBasePath(basePath);
+  const basePrefix = normalizedBasePath === '/' ? '' : normalizedBasePath.slice(0, -1);
   const auth = createAuth(db);
   const loginLimiter = createLoginRateLimiter();
 
@@ -30,6 +55,22 @@ function createApp(options) {
 
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxy);
+
+  // Accept requests both with the public subpath prefix forwarded intact by a
+  // proxy and with the prefix already stripped by the proxy.
+  if (basePrefix) {
+    app.use((req, res, next) => {
+      const url = req.url;
+      if (url === basePrefix) {
+        req.url = '/';
+      } else if (url.startsWith(`${basePrefix}/`)) {
+        req.url = url.slice(basePrefix.length);
+      } else if (url.startsWith(`${basePrefix}?`)) {
+        req.url = `/${url.slice(basePrefix.length)}`;
+      }
+      next();
+    });
+  }
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -115,9 +156,32 @@ function createApp(options) {
     res.status(404).json({ error: 'API endpoint not found.', code: 'NOT_FOUND' });
   });
 
+  // index.html holds relative asset URLs plus {{BASE}} placeholders. When the
+  // app is mounted under a configured subpath (BASE_PATH=/hildingtarie/), the
+  // placeholders become prefixed URLs and a meta tag tells the client bundle
+  // where its API lives. With the default '/', URLs stay relative so root and
+  // subpath hosting both work.
+  const indexTemplate = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+  const assetPrefix = normalizedBasePath === '/' ? '' : normalizedBasePath;
+  const baseMeta =
+    normalizedBasePath === '/'
+      ? ''
+      : `<meta name="larder-base" content="${escapeAttr(normalizedBasePath)}">`;
+  const indexHtml = indexTemplate
+    .split('{{BASE}}')
+    .join(escapeAttr(assetPrefix))
+    .replace('<!-- LARDER_BASE_META -->', baseMeta);
+
+  const serveIndex = (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('html').send(indexHtml);
+  };
+  app.get('/', serveIndex);
+  app.get('/index.html', serveIndex);
+
   app.use(
     express.static(publicDir, {
-      index: 'index.html',
+      index: false,
       etag: true,
       setHeaders(res, filePath) {
         if (/\.(html|js|css|webmanifest)$/.test(filePath)) {
@@ -153,4 +217,4 @@ function createApp(options) {
   return app;
 }
 
-module.exports = { createApp };
+module.exports = { createApp, normalizeBasePath };

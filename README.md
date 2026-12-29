@@ -67,6 +67,29 @@ If you run behind a TLS-terminating reverse proxy, set `TRUST_PROXY=1` in `.env`
 
 > Camera access is also available on modern Android/desktop browsers over HTTPS. If the camera is unavailable or blocked, use **Scan from photo** or type the code by hand — both work without camera permission.
 
+### Hosting under a subpath
+
+When Larder is exposed at a URL like `https://example.org/hildingtarie/` (rather than the domain root), add the prefix to `.env` and restart:
+
+```dotenv
+BASE_PATH=/hildingtarie/
+TRUST_PROXY=1
+```
+
+Then restart the server (`npm start` / `npm run https`). Larder generates asset/API URLs under that prefix. It works whether the reverse proxy strips the prefix before forwarding (`proxy_pass http://127.0.0.1:3000/;`) or forwards it intact (`proxy_pass http://127.0.0.1:3000;`): the server itself accepts both forms and strips the configured prefix when it arrives intact. With `TRUST_PROXY=1`, also forward the original host/protocol so session cookies and same-origin checks see the public HTTPS URL:
+
+```nginx
+location /hildingtarie/ {
+    proxy_pass http://127.0.0.1:3000/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+`BASE_PATH=/` is the default for root hosting. Asset URLs are relative by default, so a stripped-prefix subpath with a trailing slash also works without extra configuration, but setting `BASE_PATH` is recommended for subpath deployments (and required when the public URL has no trailing slash or the prefix is forwarded intact).
+
+
 ---
 
 ## Using Larder
@@ -115,6 +138,7 @@ Copy `.env.example` to `.env` and adjust as needed. Environment variables:
 | `PORT` | `3000` | HTTP port |
 | `LARDER_HOST` | `0.0.0.0` | Interface/address to bind (use `127.0.0.1` if a local proxy only should reach it). Bare `HOST` is ignored unless it is an IP literal or `localhost`, because shells commonly export `HOST=<hostname>`. |
 | `DB_PATH` | `./data/larder.sqlite` | SQLite database file (relative paths resolve from the project folder) |
+| `BASE_PATH` | `/` | Public URL prefix when hosted under a subpath, e.g. `/hildingtarie/` |
 | `HTTPS_PORT` | `3443` | HTTPS port when started with `npm run https` or `HTTPS=1` |
 | `HTTPS` | unset | Set to `1` to serve HTTPS directly with `TLS_CERT`/`TLS_KEY` |
 | `TLS_CERT` / `TLS_KEY` | `.cert/fullchain.pem`, `.cert/server-key.pem` | Override certificate paths |
@@ -186,5 +210,6 @@ The browser bundle is built with esbuild and is ignored by git; `npm start`, `np
 - **Certificate warning on iPhone** — install `.cert/ca.pem`, then enable full trust under **Settings → General → About → Certificate Trust Settings**.
 - **Barcode not recognised** — use good light, hold the code 15–20 cm away so it fills a good part of the viewfinder, or try **Scan from photo**. If the label is damaged, type the digits by hand.
 - **A new item is not found after scanning** — when a scanned code is unknown, Larder asks you to name it and checks it in first; afterwards it is linked to that code for everyone.
+- **404s for `styles.css`, `app.js`, icons or manifest behind a reverse proxy** — Larder is probably mounted under a subpath. Set `BASE_PATH=/your-prefix/` in `.env`, restart, and make sure the proxy forwards that path to the backend (stripped or intact both work).
 - **Can't sign in** — usernames are case-insensitive. An admin can reset a forgotten password from the Team page.
 - **`EAI_ADDRFAMILY` / cannot listen on a hostname** — Larder binds with `LARDER_HOST` (default `0.0.0.0`), not the bare `HOST` environment variable that some shells set to the machine's hostname. Put `LARDER_HOST=0.0.0.0` in `.env` if you want to set it explicitly.
