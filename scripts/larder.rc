@@ -11,9 +11,8 @@
 #   larder_dir="/opt/hildingtarie"
 #   larder_user="root"                  # daemon drops child privileges to this user
 #   larder_node="/usr/local/bin/node"
-#   larder_npm="/usr/local/bin/npm"
 #   larder_log="/var/log/larder.log"
-#   larder_build="YES"                  # run "npm run build" before starting
+#   larder_build="YES"                  # rebuild client bundle before starting
 #
 # Logs:   tail -f /var/log/larder.log
 # Status: service larder status
@@ -35,7 +34,6 @@ load_rc_config "${name}"
 : ${larder_dir:="/opt/hildingtarie"}
 : ${larder_user:="root"}
 : ${larder_node:="/usr/local/bin/node"}
-: ${larder_npm:="/usr/local/bin/npm"}
 : ${larder_log:="/var/log/larder.log"}
 : ${larder_build:="YES"}
 
@@ -48,6 +46,11 @@ larder_user_args=""
 if [ -n "${larder_user}" ] && [ "${larder_user}" != "root" ]; then
 	larder_user_args="-u ${larder_user}"
 fi
+
+# rc.d runs with a minimal PATH; make node's directory available to any child
+# tooling that looks up `node` by name.
+PATH="${larder_node%/*}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin${PATH:+:${PATH}}"
+export PATH
 
 command_args="-f -p ${pidfile} -o ${larder_log} -t ${name} ${larder_user_args} ${larder_node} --env-file-if-exists=.env server/index.js"
 procname="${larder_node}"
@@ -68,12 +71,14 @@ larder_prestart()
 	fi
 
 	if checkyesno "${name}_build"; then
-		if [ ! -x "${larder_npm}" ]; then
-			echo "larder: npm not found or not executable: ${larder_npm}" >&2
+		if [ ! -f "${larder_dir}/scripts/build.mjs" ]; then
+			echo "larder: build script missing: ${larder_dir}/scripts/build.mjs" >&2
 			return 1
 		fi
 		echo "Building Larder client bundle..."
-		(cd "${larder_dir}" && "${larder_npm}" run build) || return 1
+		# Run the esbuild script with the configured Node directly. Do not rely
+		# on a shell PATH containing node (rc environments often omit /usr/local/bin).
+		(cd "${larder_dir}" && "${larder_node}" scripts/build.mjs) || return 1
 	elif [ ! -f "${larder_dir}/public/app.js" ]; then
 		echo "larder: ${larder_dir}/public/app.js is missing; run 'npm run build' or set larder_build=YES" >&2
 		return 1

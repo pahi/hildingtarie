@@ -92,7 +92,7 @@ location /hildingtarie/ {
 
 ### Running as a FreeBSD rc.d service
 
-`scripts/larder.rc` is a FreeBSD `rc.subr` script that starts the Node server under FreeBSD's `daemon(8)` supervisor, appends output to `/var/log/larder.log`, and runs `npm run build` before each start by default.
+`scripts/larder.rc` is a FreeBSD `rc.subr` script that starts the Node server under FreeBSD's `daemon(8)` supervisor, appends output to `/var/log/larder.log`, and runs the client bundle build (`scripts/build.mjs`) before each start by default.
 
 ```bash
 install -m 755 /opt/hildingtarie/scripts/larder.rc /usr/local/etc/rc.d/larder
@@ -102,7 +102,7 @@ service larder status
 tail -f /var/log/larder.log
 ```
 
-It defaults to `/opt/hildingtarie`, `/usr/local/bin/node`, `/usr/local/bin/npm`, `/var/log/larder.log`, and `larder_user=root`. Override any setting with `sysrc`, for example `sysrc larder_user=larder`, `sysrc larder_build=NO`.
+It defaults to `/opt/hildingtarie`, `/usr/local/bin/node`, `/var/log/larder.log`, and `larder_user=root`. Override any setting with `sysrc`, for example `sysrc larder_user=larder`, `sysrc larder_build=NO`.
 
 To run as an unprivileged user instead of root:
 
