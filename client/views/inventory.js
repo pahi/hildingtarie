@@ -365,7 +365,7 @@ function openAddProductDialog() {
           <input name="unit" type="text" list="dl-units" value="pcs" maxlength="20" autocomplete="off">
         </label>
         <label class="field">Low-stock alert at
-          <input name="reorderLevel" type="number" inputmode="numeric" min="0" max="99999" step="1" value="2">
+          <input name="reorderLevel" type="number" inputmode="numeric" min="0" max="99999" step="1" value="1">
         </label>
         <label class="field span-2">Barcode or QR value <span class="optional">(optional)</span>
           <input name="barcode" type="text" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Leave blank if there isn't one">
@@ -420,7 +420,7 @@ function openAddProductDialog() {
       setFormError(form, 'Starting quantity must be a whole number of 0 or more.');
       return;
     }
-    const reorderLevel = safeInt(fd.get('reorderLevel'), { min: 0, max: 99999, fallback: 2 });
+    const reorderLevel = safeInt(fd.get('reorderLevel'), { min: 0, max: 99999, fallback: 1 });
     const button = form.querySelector('button[type="submit"]');
     setBusy(button, true, 'Adding product…');
 

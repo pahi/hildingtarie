@@ -96,7 +96,7 @@ function createProductsRouter({ db }) {
       min: 0,
       max: 99999,
       required: false,
-      fallback: 2
+      fallback: 1
     });
     const notes = cleanString(body.notes, { label: 'Notes', max: 300 });
     const initialQuantity = parseInteger(body.initialQuantity, {
@@ -181,7 +181,7 @@ function createProductsRouter({ db }) {
           min: 0,
           max: 99999,
           required: false,
-          fallback: 2
+          fallback: 1
         })
       );
     }

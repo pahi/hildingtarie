@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS products (
   category TEXT NOT NULL DEFAULT 'Other',
   unit TEXT NOT NULL DEFAULT 'pcs',
   quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
-  reorder_level INTEGER NOT NULL DEFAULT 2 CHECK (reorder_level >= 0),
+  reorder_level INTEGER NOT NULL DEFAULT 1 CHECK (reorder_level >= 0),
   notes TEXT NOT NULL DEFAULT '',
   archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
   created_at TEXT NOT NULL,

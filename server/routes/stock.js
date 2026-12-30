@@ -51,7 +51,7 @@ function createStockRouter({ db }) {
       min: 0,
       max: 99999,
       required: false,
-      fallback: 2
+      fallback: 1
     });
     const newNotes = body.notes === undefined ? '' : cleanString(body.notes, { label: 'Notes', max: 300 });
 

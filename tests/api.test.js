@@ -219,7 +219,6 @@ describe('Larder API', () => {
       brand: 'Dairy Co',
       category: 'Dairy',
       unit: 'carton',
-      reorderLevel: 2,
       note: 'Fridge'
     });
     assert.equal(created.status, 200);
@@ -227,6 +226,7 @@ describe('Larder API', () => {
     assert.equal(created.data.product.barcode, '012345678905');
     assert.equal(created.data.product.quantity, 3);
     assert.equal(created.data.product.unit, 'carton');
+    assert.equal(created.data.product.reorderLevel, 1);
     assert.equal(created.data.product.status, 'ok');
     milk = created.data.product;
 
@@ -299,6 +299,7 @@ describe('Larder API', () => {
     assert.equal(second.data.product.barcode, null);
     assert.equal(second.data.product.quantity, 0);
     assert.equal(second.data.product.status, 'out');
+    assert.equal(second.data.product.reorderLevel, 1);
 
     const duplicate = await admin.post('/api/products', {
       barcode: '0012345678905',

@@ -362,7 +362,7 @@ function openScanCreateDialog(code) {
           <input name="unit" type="text" list="dl-units" value="pcs" maxlength="20" autocomplete="off">
         </label>
         <label class="field">Low-stock alert at
-          <input name="reorderLevel" type="number" inputmode="numeric" min="0" max="99999" step="1" value="2">
+          <input name="reorderLevel" type="number" inputmode="numeric" min="0" max="99999" step="1" value="1">
         </label>
       </div>
 
@@ -410,7 +410,7 @@ function openScanCreateDialog(code) {
       setFormError(form, 'Quantity must be a whole number of at least 1.');
       return;
     }
-    const reorderLevel = safeInt(fd.get('reorderLevel'), { min: 0, max: 99999, fallback: 2 });
+    const reorderLevel = safeInt(fd.get('reorderLevel'), { min: 0, max: 99999, fallback: 1 });
     const button = form.querySelector('button[type="submit"]');
     setBusy(button, true, 'Checking in…');
 
