@@ -153,6 +153,13 @@ on the server, ESM on the client, semicolons).
     first empty frame and makes photo decoding abort after the first rotation
     miss, showing the raw “No MultiFormat Readers…” message. Use an explicit
     custom error name (`PhotoNoCodeError`) for UI-facing “no code found”.
+13. **Dialogs scroll internally on iPhone.** `#app-dialog` itself is
+    `overflow: hidden` and `height: 100dvh`; `.dialog-card` is the scroll
+    container (`max-height: calc(100dvh - ...)`, `overflow-y: auto`), and
+    `.dialog-actions` are sticky on narrow/short screens (and have bottom scroll
+    padding). iOS Safari does not reliably scroll a modal `<dialog>` element;
+    removing this makes the “new code” form's Cancel / Check in product buttons
+    fall below the screen with no way to reach them.
 
 ## Validation and API conventions
 

@@ -1469,15 +1469,17 @@ textarea:disabled {
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   max-width: none;
-  max-height: none;
+  max-height: 100dvh;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
+  /* The dialog card is the scroll container, not the <dialog> itself: iOS
+     Safari does not reliably scroll a modal dialog element. */
+  overflow: hidden;
   border: 0;
   background: transparent;
   color: var(--ink);
-  -webkit-overflow-scrolling: touch;
 }
 
 #app-dialog[open] {
@@ -1496,9 +1498,15 @@ textarea:disabled {
 
 .dialog-card {
   width: min(100%, 600px);
+  max-height: 100%;
+  max-height: calc(100dvh - 48px);
   margin-top: auto;
   margin-bottom: auto;
   padding: 25px 26px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-bottom: 86px;
   border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 24px;
   background: var(--surface);
@@ -2758,6 +2766,22 @@ textarea:disabled {
   }
 }
 
+/* Keep dialog action buttons reachable on short screens and iPhones. */
+@media (max-width: 700px), (max-height: 760px) {
+  .dialog-card .dialog-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin-right: -4px;
+    margin-bottom: -4px;
+    margin-left: -4px;
+    padding: 10px 4px 4px;
+    border-top: 1px solid transparent;
+    background: var(--surface);
+    box-shadow: 0 -10px 16px -14px rgba(24, 40, 29, 0.3);
+  }
+}
+
 @media (max-width: 640px) {
   #app-dialog[open] {
     padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
@@ -2768,6 +2792,7 @@ textarea:disabled {
   .dialog-card.dialog-small,
   .dialog-card.dialog-success {
     width: 100%;
+    max-height: calc(100dvh - 20px - env(safe-area-inset-bottom));
     margin-top: auto;
     margin-bottom: 0;
     padding: 21px 18px 19px;
