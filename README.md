@@ -146,7 +146,7 @@ The same milk can arrive with different pack barcodes. Hildingtarie can treat th
 
 - When scanning a new code, choose **Link to existing** in the “New code” dialog, pick the product it belongs to, and record the check-in/out. That barcode is linked to the product and updates the same stock count from then on.
 - Use **Inventory → Merge products** to combine two or more existing products. Choose the product to keep and select the products to merge into it. Their stock is added together, every barcode keeps working, and their activity history is preserved.
-- In **Manage → Barcodes counted as this product**, you can add or remove linked barcodes. The primary barcode can be changed under **Product details**. Searching by any linked barcode finds the product.
+- In **Manage → Barcodes counted as this product**, you can add or remove linked barcodes. The primary barcode can be changed under **Product details**; replacing it keeps the previous primary code as a linked barcode so it continues to work. Searching by any linked barcode finds the product.
 
 ### Activity
 

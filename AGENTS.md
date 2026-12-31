@@ -100,7 +100,12 @@ on the server, ESM on the client, semicolons).
   links a code, `DELETE /api/products/:id/aliases` unlinks it, and
   `POST /api/products/:id/merge` folds source products into a target: stock is
   summed, movements and aliases are reassigned to the target, and source rows
-  are deleted. `POST /api/scan` supports `linkProductId` to link an unknown code
+  are deleted.
+  If the target has no primary barcode, a source primary is adopted after
+  clearing the source row (to avoid the products.barcode UNIQUE constraint);
+  changing a primary code keeps the old primary as a linked alias when the new
+  code is non-empty.
+ `POST /api/scan` supports `linkProductId` to link an unknown code
   to an existing product while applying a stock movement in one transaction.
 - **Archive, not delete:** products are archived only when quantity is 0 and can
   be restored from the Archived filter. There is no delete endpoint, so history
@@ -216,7 +221,8 @@ on the server, ESM on the client, semicolons).
 - `tests/aliases.test.js` covers merging multiple products (stock sum, alias
   and movement reassignment), manual alias add/remove, lookup/search by alias,
   linking unknown scanned codes while checking in/out, rollback on insufficient
-  stock, primary barcode changes/conflicts, and products with only linked codes.
+  stock, primary barcode changes/conflicts (old primary preserved as alias),
+  merging into a manual target with no primary, and products with only linked codes.
 - `tests/migration.test.js` verifies legacy databases gain `created_by` and that
   it is backfilled from the earliest stock-in user, not a later stock movement.
 - Add or update API tests when changing server behaviour. There is no committed

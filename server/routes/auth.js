@@ -9,16 +9,12 @@ const {
   hashPassword,
   verifyPassword,
   serializeCookie,
-  createAuth,
-  requireAuth,
   publicUser
 } = require('../auth');
 const {
-  cleanString,
   normalizeUsername,
   validatePassword,
-  normalizeDisplayName,
-  normalizeRole
+  normalizeDisplayName
 } = require('../validation');
 
 function isUniqueError(err) {

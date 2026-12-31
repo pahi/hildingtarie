@@ -53,6 +53,7 @@ function createProductsRouter({ db }) {
   const moveMovements = db.prepare('UPDATE stock_movements SET product_id = ? WHERE product_id = ?');
   const moveAliases = db.prepare('UPDATE product_aliases SET product_id = ? WHERE product_id = ?');
   const updateBarcode = db.prepare('UPDATE products SET barcode = ? WHERE id = ?');
+  const clearSourceBarcode = db.prepare('UPDATE products SET barcode = NULL WHERE id = ?');
   const updateQuantity = db.prepare('UPDATE products SET quantity = ?, updated_at = ? WHERE id = ?');
   const deleteProduct = db.prepare('DELETE FROM products WHERE id = ?');
 
@@ -192,6 +193,7 @@ function createProductsRouter({ db }) {
     const sets = [];
     const params = [];
     let clearOwnAlias = null;
+    let preserveOldPrimary = null;
 
     if (body.barcode !== undefined) {
       const newBarcode = normalizeOptionalBarcode(body.barcode);
@@ -212,6 +214,9 @@ function createProductsRouter({ db }) {
           }
           clearOwnAlias = newBarcode;
         }
+        // Keep the old primary code working as a linked alias when replacing
+        // the primary barcode with a different non-empty code.
+        if (existing.barcode) preserveOldPrimary = existing.barcode;
       }
       sets.push('barcode = ?');
       params.push(newBarcode);
@@ -270,6 +275,9 @@ function createProductsRouter({ db }) {
       try {
         if (clearOwnAlias) deleteAlias.run(id, clearOwnAlias);
         db.prepare(`UPDATE products SET ${sets.join(', ')} WHERE id = ?`).run(...params);
+        if (preserveOldPrimary) {
+          insertAlias.run(preserveOldPrimary, id, new Date().toISOString());
+        }
       } catch (err) {
         if (isUniqueError(err)) {
           throw new HttpError(409, 'DUPLICATE_BARCODE', 'Another product already uses that barcode.');
@@ -377,6 +385,10 @@ function createProductsRouter({ db }) {
         moveAliases.run(targetId, source.id);
 
         if (source.barcode) {
+          // Clear the source row's primary code first: adopting it as the
+          // target's primary would otherwise trip the products.barcode UNIQUE
+          // constraint while the source row still exists.
+          clearSourceBarcode.run(source.id);
           if (targetBarcode === null) {
             updateBarcode.run(source.barcode, targetId);
             targetBarcode = source.barcode;

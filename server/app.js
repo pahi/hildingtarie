@@ -197,7 +197,6 @@ function createApp(options) {
     res.status(404).type('text/plain').send('Not found');
   });
 
-  // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     if (err instanceof HttpError) {
       const payload = { error: err.message, code: err.code };

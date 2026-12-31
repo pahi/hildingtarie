@@ -172,11 +172,9 @@ export function renderStats(el, data) {
   if (el) el.innerHTML = statsMarkup(data);
 }
 
-let toastCount = 0;
 export function showToast(message, tone = 'success') {
   const root = $('#toasts');
   if (!root) return;
-  toastCount += 1;
   const el = document.createElement('div');
   el.className = `toast toast-${tone}`;
   el.setAttribute('role', tone === 'error' ? 'alert' : 'status');

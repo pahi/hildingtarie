@@ -274,13 +274,19 @@ describe('Product barcode aliases and merging', () => {
     assert.equal(newPrimary.status, 200);
     assert.equal(newPrimary.data.product.barcode, 'MILK-G');
     assert.ok(!newPrimary.data.product.aliases.includes('MILK-G'));
+    assert.ok(newPrimary.data.product.aliases.includes('MILK-A'), 'old primary becomes a linked alias');
 
     const lookupNew = await admin.get('/api/products/lookup?barcode=MILK-G');
     assert.equal(lookupNew.status, 200);
     assert.equal(lookupNew.data.product.id, milk.id);
 
     const oldPrimary = await admin.get('/api/products/lookup?barcode=MILK-A');
-    assert.equal(oldPrimary.status, 404);
+    assert.equal(oldPrimary.status, 200);
+    assert.equal(oldPrimary.data.product.id, milk.id);
+
+    const oldPrimaryScan = await admin.post('/api/scan', { barcode: 'MILK-A', action: 'in', quantity: 1 });
+    assert.equal(oldPrimaryScan.status, 200);
+    assert.equal(oldPrimaryScan.data.product.barcode, 'MILK-G');
   });
 
   it('supports products that only have linked codes and no primary barcode', async () => {
@@ -305,6 +311,26 @@ describe('Product barcode aliases and merging', () => {
     assert.equal(out.status, 200);
     assert.equal(out.data.product.quantity, 0);
     assert.deepEqual(out.data.product.aliases, ['ALMOND-ALT']);
+
+    // Merging a barcoded product into a manual target with no primary barcode
+    // adopts the source barcode as primary and keeps the manual item's alias.
+    const barcoded = await admin.post('/api/products', {
+      barcode: 'ALMOND-NEW',
+      name: 'Almond Milk New Pack',
+      unit: 'bottle',
+      initialQuantity: 2
+    });
+    assert.equal(barcoded.status, 201);
+    const mergedIntoManual = await admin.post(`/api/products/${manual.data.product.id}/merge`, {
+      sourceIds: [barcoded.data.product.id]
+    });
+    assert.equal(mergedIntoManual.status, 200);
+    assert.equal(mergedIntoManual.data.product.barcode, 'ALMOND-NEW');
+    assert.equal(mergedIntoManual.data.product.quantity, 2);
+    assert.deepEqual(mergedIntoManual.data.product.aliases, ['ALMOND-ALT']);
+    const bothLookup = await admin.get('/api/products/lookup?barcode=ALMOND-ALT');
+    assert.equal(bothLookup.status, 200);
+    assert.equal(bothLookup.data.product.barcode, 'ALMOND-NEW');
   });
 
   it('validates merge input and protects archived products from being merge targets', async () => {
