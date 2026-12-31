@@ -1,5 +1,6 @@
 import {
   $,
+  $$,
   state,
   esc,
   icon,
@@ -301,7 +302,7 @@ async function handleScannedCode(raw) {
   try {
     const data = await api(`/products/lookup?barcode=${encodeURIComponent(code)}`);
     if (dialogStale(token)) return;
-    openScanActionDialog(data.product);
+    openScanActionDialog(data.product, code);
   } catch (err) {
     if (err.status === 401) return;
     if (dialogStale(token)) return;
@@ -341,46 +342,86 @@ function openScanErrorDialog(code, message) {
 }
 
 function openScanCreateDialog(code) {
-  openDialog(`<div class="dialog-card dialog-wide">
+  const dialogToken = openDialog(`<div class="dialog-card dialog-wide">
     <div class="dialog-head">
-      <div><p class="eyebrow">New code</p><h2>Name this product</h2></div>
+      <div><p class="eyebrow">New code</p><h2 id="scan-create-title">Name this product</h2></div>
       <button type="button" class="icon-btn" data-close-dialog aria-label="Close">${icon('x')}</button>
     </div>
     <div class="code-panel"><span class="code-caption">Scanned code</span><code>${esc(code)}</code></div>
-    <form id="scan-create-form" class="form-stack">
-      <div class="form-grid">
-        <label class="field span-2">Product name
-          <input name="name" type="text" required maxlength="120" autocomplete="off" autofocus placeholder="e.g. Whole milk 1L">
-        </label>
-        <label class="field">Brand <span class="optional">(optional)</span>
-          <input name="brand" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Dairy Co">
-        </label>
-        <label class="field">Category
-          <input name="category" type="text" list="dl-categories" value="Other" maxlength="40" autocomplete="off">
-        </label>
-        <label class="field">Unit
-          <input name="unit" type="text" list="dl-units" value="pcs" maxlength="20" autocomplete="off">
-        </label>
-        <label class="field">Low-stock alert at
-          <input name="reorderLevel" type="number" inputmode="numeric" min="0" max="99999" step="1" value="1">
-        </label>
-      </div>
 
-      <fieldset class="movement-box">
-        <legend>First check-in</legend>
-        <div class="movement-grid">
-          <label class="field">Quantity
-            <div class="stepper">
-              <button type="button" class="stepper-btn" data-qty-step="-1" aria-label="Decrease quantity">${icon('minus')}</button>
-              <input name="quantity" type="number" inputmode="numeric" min="1" max="99999" step="1" value="1" required>
-              <button type="button" class="stepper-btn" data-qty-step="1" aria-label="Increase quantity">${icon('plus')}</button>
-            </div>
+    <div class="segmented scan-mode-toggle" role="group" aria-label="What to do with this code">
+      <button type="button" class="seg-btn is-active" data-create-mode="new" aria-pressed="true">New product</button>
+      <button type="button" class="seg-btn" data-create-mode="link" aria-pressed="false">${icon('merge')} Link to existing</button>
+    </div>
+
+    <form id="scan-create-form" class="form-stack">
+      <fieldset id="scan-create-new-fields" class="mode-fields">
+        <div class="form-grid">
+          <label class="field span-2">Product name
+            <input name="name" type="text" required maxlength="120" autocomplete="off" autofocus placeholder="e.g. Whole milk 1L">
           </label>
-          <label class="field">Note <span class="optional">(optional)</span>
-            <input name="note" type="text" maxlength="300" placeholder="e.g. Fridge, weekly shop">
+          <label class="field">Brand <span class="optional">(optional)</span>
+            <input name="brand" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Dairy Co">
+          </label>
+          <label class="field">Category
+            <input name="category" type="text" list="dl-categories" value="Other" maxlength="40" autocomplete="off">
+          </label>
+          <label class="field">Unit
+            <input name="unit" type="text" list="dl-units" value="pcs" maxlength="20" autocomplete="off">
+          </label>
+          <label class="field">Low-stock alert at
+            <input name="reorderLevel" type="number" inputmode="numeric" min="0" max="99999" step="1" value="1">
           </label>
         </div>
-        <p class="field-hint">New items start with a check-in. You can check them out later from Scan or Inventory.</p>
+
+        <fieldset class="movement-box">
+          <legend>First check-in</legend>
+          <div class="movement-grid">
+            <label class="field">Quantity
+              <div class="stepper">
+                <button type="button" class="stepper-btn" data-qty-step="-1" aria-label="Decrease quantity">${icon('minus')}</button>
+                <input name="quantity" type="number" inputmode="numeric" min="1" max="99999" step="1" value="1" required>
+                <button type="button" class="stepper-btn" data-qty-step="1" aria-label="Increase quantity">${icon('plus')}</button>
+              </div>
+            </label>
+            <label class="field">Note <span class="optional">(optional)</span>
+              <input name="note" type="text" maxlength="300" placeholder="e.g. Fridge, weekly shop">
+            </label>
+          </div>
+          <p class="field-hint">New items start with a check-in. You can check them out later from Scan or Inventory.</p>
+        </fieldset>
+      </fieldset>
+
+      <fieldset id="scan-link-fields" class="mode-fields" hidden disabled>
+        <label class="field">Use existing product
+          <select name="linkProductId" id="scan-link-product">
+            <option value="">Loading products…</option>
+          </select>
+        </label>
+        <p class="field-hint" id="scan-link-hint">Choose the product this code belongs to.</p>
+
+        <fieldset class="movement-box">
+          <legend>Stock update</legend>
+          <div class="movement-grid">
+            <div class="field">Stock action
+              <div class="segmented" role="group" aria-label="Stock action">
+                <button type="button" class="seg-btn is-active" data-kind="in" aria-pressed="true">${icon('plus')} Check in</button>
+                <button type="button" class="seg-btn" data-kind="out" aria-pressed="false">${icon('minus')} Check out</button>
+              </div>
+            </div>
+            <label class="field">Quantity
+              <div class="stepper">
+                <button type="button" class="stepper-btn" data-qty-step="-1" aria-label="Decrease quantity">${icon('minus')}</button>
+                <input name="linkQuantity" type="number" inputmode="numeric" min="1" max="99999" step="1" value="1" required>
+                <button type="button" class="stepper-btn" data-qty-step="1" aria-label="Increase quantity">${icon('plus')}</button>
+              </div>
+            </label>
+          </div>
+          <label class="field">Note <span class="optional">(optional)</span>
+            <input name="linkNote" type="text" maxlength="300" placeholder="e.g. New pack size">
+          </label>
+          <p class="field-hint">This code will be linked to the chosen product. Scanning it later updates the same stock count.</p>
+        </fieldset>
       </fieldset>
 
       <p class="form-error" hidden role="alert"></p>
@@ -392,12 +433,168 @@ function openScanCreateDialog(code) {
   </div>`);
 
   const form = $('#scan-create-form');
-  const qtyInput = form.elements.quantity;
-  wireQtyStepper(form, qtyInput, { min: 1 });
+  const title = $('#scan-create-title');
+  const newFields = $('#scan-create-new-fields');
+  const linkFields = $('#scan-link-fields');
+  const modeButtons = $$('[data-create-mode]', $('#app-dialog'));
+  const linkSelect = $('#scan-link-product');
+  const linkHint = $('#scan-link-hint');
+  const linkQtyInput = $('#scan-link-fields').querySelector('input[name="linkQuantity"]');
+  const newQtyInput = form.querySelector('input[name="quantity"]');
+  const submitBtn = $('#scan-create-submit');
+  let mode = 'new';
+  let linkProducts = [];
+  let linkLoaded = false;
+  let linkLoading = false;
+  let linkKind = 'in';
+
+  const currentLinkProduct = () => linkProducts.find((product) => product.id === Number(linkSelect.value)) || null;
+
+  const updateSubmitLabel = () => {
+    if (!submitBtn) return;
+    if (mode === 'new') {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = `${icon('plus')}<span>Check in product</span>`;
+      return;
+    }
+    const product = currentLinkProduct();
+    if (!product) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `${icon('merge')}<span>Link to product</span>`;
+      return;
+    }
+    const rawQty = Number.parseInt(linkQtyInput.value, 10);
+    const shownQty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 1;
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = `${icon('merge')}<span>${linkKind === 'in' ? 'Link &amp; check in' : 'Link &amp; check out'} ${shownQty} ${esc(product.unit)}</span>`;
+  };
+
+  const updateLinkProductInfo = () => {
+    const product = currentLinkProduct();
+    if (linkHint) {
+      if (product) {
+        const codes = (product.barcode ? 1 : 0) + (product.aliases ? product.aliases.length : 0);
+        linkHint.textContent = `${product.quantity} ${product.unit} currently in stock · ${codes} ${codes === 1 ? 'code' : 'codes'} already linked.${product.quantity === 0 ? ' Check in first — nothing to check out.' : ''}`;
+      } else {
+        linkHint.textContent = 'Choose the product this code belongs to.';
+      }
+    }
+    updateSubmitLabel();
+  };
+
+  const loadLinkProducts = async () => {
+    if (linkLoaded || linkLoading) return;
+    linkLoading = true;
+    linkSelect.disabled = true;
+    linkSelect.innerHTML = '<option value="">Loading products…</option>';
+    try {
+      const data = await api('/products');
+      if (dialogToken !== state.dialogToken || !isDialogOpen()) return;
+      linkProducts = data.products.filter((product) => !product.archived);
+      linkLoaded = true;
+      linkLoading = false;
+      if (!linkProducts.length) {
+        linkSelect.innerHTML = '<option value="">No active products yet</option>';
+        linkSelect.disabled = true;
+        if (mode === 'link') setFormError(form, 'No active products yet. Choose “New product” to create the first one.');
+      } else {
+        linkSelect.disabled = false;
+        linkSelect.innerHTML = linkProducts
+          .map(
+            (product) =>
+              `<option value="${product.id}">${esc(product.name)} — ${product.quantity} ${esc(product.unit)}${product.brand ? ` · ${esc(product.brand)}` : ''}</option>`
+          )
+          .join('');
+      }
+      updateLinkProductInfo();
+    } catch (err) {
+      if (err.status === 401) return;
+      linkLoading = false;
+      linkLoaded = false;
+      linkSelect.innerHTML = '<option value="">Could not load products</option>';
+      linkSelect.disabled = true;
+      if (dialogToken === state.dialogToken && isDialogOpen() && mode === 'link') {
+        setFormError(form, err.message);
+      }
+      updateSubmitLabel();
+    }
+  };
+
+  const setMode = (nextMode) => {
+    mode = nextMode;
+    modeButtons.forEach((button) => {
+      const active = button.dataset.createMode === mode;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    newFields.hidden = mode !== 'new';
+    newFields.disabled = mode !== 'new';
+    linkFields.hidden = mode !== 'link';
+    linkFields.disabled = mode !== 'link';
+    if (title) title.textContent = mode === 'new' ? 'Name this product' : 'Link this code to a product';
+    setFormError(form, '');
+    if (mode === 'link') loadLinkProducts();
+    updateSubmitLabel();
+  };
+
+  modeButtons.forEach((button) => {
+    button.addEventListener('click', () => setMode(button.dataset.createMode));
+  });
+
+  wireKindButtons(linkFields, 'in', (kind) => {
+    linkKind = kind;
+    updateSubmitLabel();
+  });
+  wireQtyStepper(linkFields, linkQtyInput, { min: 1 });
+  wireQtyStepper(newFields, newQtyInput, { min: 1 });
+  linkQtyInput.addEventListener('input', updateSubmitLabel);
+  linkSelect.addEventListener('change', updateLinkProductInfo);
+  newQtyInput.addEventListener('input', updateSubmitLabel);
+  updateSubmitLabel();
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     setFormError(form, '');
+
+    if (mode === 'link') {
+      const product = currentLinkProduct();
+      if (!product) {
+        setFormError(form, 'Choose an existing product to link this code to.');
+        return;
+      }
+      const quantity = safeInt(linkQtyInput.value, { min: 1, max: 99999 });
+      if (quantity === null) {
+        setFormError(form, 'Quantity must be a whole number of at least 1.');
+        return;
+      }
+      if (linkKind === 'out' && quantity > product.quantity) {
+        setFormError(form, `Only ${product.quantity} ${product.unit} in stock.`);
+        return;
+      }
+      const note = String(form.elements.linkNote.value || '').trim();
+      setBusy(submitBtn, true, linkKind === 'in' ? 'Linking & checking in…' : 'Linking & checking out…');
+      try {
+        const data = await api('/scan', {
+          method: 'POST',
+          body: {
+            barcode: code,
+            action: linkKind,
+            quantity,
+            note,
+            linkProductId: product.id
+          }
+        });
+        showScanSuccess({ product: data.product, kind: linkKind, quantity, created: false, linked: true });
+        loadScanStats();
+      } catch (err) {
+        if (err.status === 401) return;
+        setBusy(submitBtn, false);
+        updateSubmitLabel();
+        setFormError(form, err.message);
+      }
+      return;
+    }
+
     const fd = new FormData(form);
     const name = String(fd.get('name') || '').trim();
     if (!name) {
@@ -411,8 +608,7 @@ function openScanCreateDialog(code) {
       return;
     }
     const reorderLevel = safeInt(fd.get('reorderLevel'), { min: 0, max: 99999, fallback: 1 });
-    const button = form.querySelector('button[type="submit"]');
-    setBusy(button, true, 'Checking in…');
+    setBusy(submitBtn, true, 'Checking in…');
 
     try {
       const data = await api('/scan', {
@@ -429,11 +625,11 @@ function openScanCreateDialog(code) {
           note: String(fd.get('note') || '').trim()
         }
       });
-      showScanSuccess({ product: data.product, kind: 'in', quantity, created: true });
+      showScanSuccess({ product: data.product, kind: 'in', quantity, created: true, linked: false });
       loadScanStats();
     } catch (err) {
       if (err.status === 401) return;
-      setBusy(button, false);
+      setBusy(submitBtn, false);
       setFormError(
         form,
         err.code === 'DUPLICATE_BARCODE'
@@ -445,9 +641,9 @@ function openScanCreateDialog(code) {
   });
 }
 
-function openScanActionDialog(product) {
+function openScanActionDialog(product, scannedCode = product.barcode) {
   if (product.archived) {
-    openArchivedScanDialog(product);
+    openArchivedScanDialog(product, scannedCode);
     return;
   }
 
@@ -464,7 +660,7 @@ function openScanActionDialog(product) {
       <div class="product-thumb" aria-hidden="true">${esc(initials(product.name).slice(0, 1))}</div>
       <div class="scan-product-info">
         <p class="product-meta">${brandLine}${esc(product.category)}</p>
-        <code class="barcode">${esc(product.barcode || 'No barcode')}</code>
+        <code class="barcode">${esc(scannedCode || product.barcode || 'No barcode')}</code>
       </div>
       <div class="scan-stock">
         <span>In stock</span>
@@ -542,7 +738,7 @@ function openScanActionDialog(product) {
       const data = await api('/scan', {
         method: 'POST',
         body: {
-          barcode: product.barcode,
+          barcode: scannedCode || product.barcode,
           action: currentKind,
           quantity,
           note
@@ -563,13 +759,13 @@ function openScanActionDialog(product) {
   });
 }
 
-function openArchivedScanDialog(product) {
+function openArchivedScanDialog(product, scannedCode = product.barcode) {
   openDialog(`<div class="dialog-card">
     <div class="dialog-head">
       <div><p class="eyebrow">Archived product</p><h2>${esc(product.name)}</h2></div>
       <button type="button" class="icon-btn" data-close-dialog aria-label="Close">${icon('x')}</button>
     </div>
-    <div class="code-panel"><span class="code-caption">Barcode / QR</span><code>${esc(product.barcode || 'No barcode')}</code></div>
+    <div class="code-panel"><span class="code-caption">Barcode / QR</span><code>${esc(scannedCode || product.barcode || 'No barcode')}</code></div>
     <div class="notice notice-warning">${icon('archive')}<span>This product is archived, so its stock is locked. Restore it to check things in or out again.</span></div>
     <div class="dialog-actions">
       <button type="button" class="btn btn-soft" data-close-dialog>Close</button>
@@ -585,7 +781,7 @@ function openArchivedScanDialog(product) {
         const data = await api(`/products/${product.id}`, { method: 'PATCH', body: { archived: false } });
         loadScanStats();
         showToast(`Restored “${data.product.name}”.`);
-        openScanActionDialog(data.product);
+        openScanActionDialog(data.product, scannedCode);
       } catch (err) {
         if (err.status === 401) return;
         setBusy(button, false);
@@ -595,8 +791,16 @@ function openArchivedScanDialog(product) {
   }
 }
 
-function showScanSuccess({ product, kind, quantity, created }) {
-  const label = kind === 'out' ? 'Checked out' : created ? 'Product added' : 'Checked in';
+function showScanSuccess({ product, kind, quantity, created, linked = false }) {
+  const label = kind === 'out'
+    ? linked
+      ? 'Linked & checked out'
+      : 'Checked out'
+    : linked
+      ? 'Linked & checked in'
+      : created
+        ? 'Product added'
+        : 'Checked in';
   const signed = kind === 'in' ? `+${quantity}` : `−${quantity}`;
   const unit = product.unit;
 

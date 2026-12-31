@@ -3,11 +3,11 @@
 const express = require('express');
 const { HttpError } = require('../errors');
 const { withTransaction } = require('../db');
+const { createCatalog } = require('../catalog');
 const {
   cleanString,
   parseInteger,
   normalizeBarcode,
-  serializeProduct,
   CATEGORY_FALLBACK,
   UNIT_FALLBACK
 } = require('../validation');
@@ -18,8 +18,8 @@ function isUniqueError(err) {
 
 function createStockRouter({ db }) {
   const router = express.Router();
-  const getById = db.prepare('SELECT * FROM products WHERE id = ?');
-  const getByBarcode = db.prepare('SELECT * FROM products WHERE barcode = ?');
+  const catalog = createCatalog(db);
+  const { getById, withAliases, findRowByBarcode, insertAlias } = catalog;
   const insertProduct = db.prepare(`
     INSERT INTO products
       (barcode, name, brand, category, unit, quantity, reorder_level, notes, archived, created_at, updated_at)
@@ -40,6 +40,14 @@ function createStockRouter({ db }) {
     }
     const quantity = parseInteger(body.quantity, { label: 'Quantity', min: 1, max: 99999 });
     const note = cleanString(body.note, { label: 'Note', max: 300 });
+    let linkProductId = null;
+    if (body.linkProductId !== undefined && body.linkProductId !== null && body.linkProductId !== '') {
+      linkProductId = parseInteger(body.linkProductId, {
+        label: 'Existing product',
+        min: 1,
+        max: 2147483647
+      });
+    }
     // Only validated when a new product has to be created.
     const newName = body.name === undefined ? '' : cleanString(body.name, { label: 'Product name', max: 120 });
     const newBrand = body.brand === undefined ? '' : cleanString(body.brand, { label: 'Brand', max: 80 });
@@ -59,9 +67,17 @@ function createStockRouter({ db }) {
     let result;
 
     withTransaction(db, () => {
-      const existing = getByBarcode.get(barcode);
+      const existing = findRowByBarcode(barcode);
 
       if (existing) {
+        if (linkProductId !== null && linkProductId !== existing.id) {
+          throw new HttpError(
+            409,
+            'CODE_ALREADY_LINKED',
+            `That code is already linked to “${existing.name}”.`,
+            { productId: existing.id, productName: existing.name }
+          );
+        }
         if (existing.archived) {
           throw new HttpError(409, 'ARCHIVED', 'This product is archived. Restore it in Inventory before changing stock.');
         }
@@ -73,7 +89,35 @@ function createStockRouter({ db }) {
         const nextQuantity = action === 'in' ? existing.quantity + quantity : existing.quantity - quantity;
         setQuantity.run(nextQuantity, now, existing.id);
         insertMovement.run(existing.id, req.user.id, action, quantity, note, now);
-        result = { product: serializeProduct(getById.get(existing.id)), created: false };
+        result = { product: withAliases(getById.get(existing.id)), created: false, linked: false };
+        return;
+      }
+
+      if (linkProductId !== null) {
+        const target = getById.get(linkProductId);
+        if (!target) {
+          throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'The selected product no longer exists.');
+        }
+        if (target.archived) {
+          throw new HttpError(409, 'ARCHIVED', 'This product is archived. Restore it before changing stock.');
+        }
+        if (action === 'out' && quantity > target.quantity) {
+          throw new HttpError(409, 'INSUFFICIENT_STOCK', `Only ${target.quantity} ${target.unit} left in stock.`, {
+            available: target.quantity
+          });
+        }
+        try {
+          insertAlias.run(barcode, target.id, now);
+        } catch (err) {
+          if (isUniqueError(err)) {
+            throw new HttpError(409, 'DUPLICATE_BARCODE', 'This barcode is already linked to another product.');
+          }
+          throw err;
+        }
+        const nextQuantity = action === 'in' ? target.quantity + quantity : target.quantity - quantity;
+        setQuantity.run(nextQuantity, now, target.id);
+        insertMovement.run(target.id, req.user.id, action, quantity, note, now);
+        result = { product: withAliases(getById.get(target.id)), created: false, linked: true };
         return;
       }
 
@@ -106,7 +150,7 @@ function createStockRouter({ db }) {
       }
       const productId = Number(insertResult.lastInsertRowid);
       insertMovement.run(productId, req.user.id, 'in', quantity, note, now);
-      result = { product: serializeProduct(getById.get(productId)), created: true };
+      result = { product: withAliases(getById.get(productId)), created: true, linked: false };
     });
 
     res.json(result);
@@ -143,7 +187,7 @@ function createStockRouter({ db }) {
       const nextQuantity = action === 'in' ? existing.quantity + quantity : existing.quantity - quantity;
       setQuantity.run(nextQuantity, now, existing.id);
       insertMovement.run(existing.id, req.user.id, action, quantity, note, now);
-      result = { product: serializeProduct(getById.get(existing.id)) };
+      result = { product: withAliases(getById.get(existing.id)) };
     });
 
     res.json(result);

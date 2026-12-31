@@ -45,6 +45,7 @@ on the server, ESM on the client, semicolons).
 | `server/auth.js` | scrypt passwords, session tokens/cookies, auth middleware |
 | `server/rate-limit.js` | In-memory login brute-force limiter |
 | `server/validation.js` | Input limits, barcode normalisation, role/unit defaults, product serialiser |
+| `server/catalog.js` | Primary/alias barcode lookup, alias statements, product+alias serialiser |
 | `server/routes/auth.js` | `/api/auth/*` (me, register, login, logout) |
 | `server/routes/users.js` | `/api/users` team management (admin-only mutations) |
 | `server/routes/products.js` | `/api/products` list/lookup/create/patch (archive via PATCH) |
@@ -58,7 +59,7 @@ on the server, ESM on the client, semicolons).
 | `client/views/team.js` | Member list, add member, role toggle, password reset dialog |
 | `public/` | Static shell, CSS, icons, manifest, built `app.js` (gitignored) |
 | `scripts/` | esbuild script, cert generation/HTTPS helper, optional icon generator, FreeBSD `larder.rc` service script |
-| `tests/api.test.js`, `tests/signup.test.js`, `tests/host.test.js`, `tests/base-path.test.js` | Node test API/session/config/subpath suites |
+| `tests/api.test.js`, `tests/signup.test.js`, `tests/host.test.js`, `tests/base-path.test.js`, `tests/aliases.test.js` | Node test API/session/config/subpath/alias-merge suites |
 | `README.md` | User-facing setup, iPhone HTTPS, config, backups, troubleshooting |
 
 ## Architecture notes
@@ -77,6 +78,15 @@ on the server, ESM on the client, semicolons).
   every change inserts a `stock_movements` row (`kind` `in`/`out`, signed by
   UI). Manual products may have `barcode = NULL`; stock changes for them go
   through `POST /api/products/:id/stock`, while scanning uses `POST /api/scan`.
+- **Barcode aliases:** `products.barcode` is a product's primary code;
+  additional equivalent codes live in `product_aliases` (globally unique across
+  both tables). `server/catalog.js` resolves either code to the same product
+  and adds an `aliases` array to product responses. `POST /api/products/:id/aliases`
+  links a code, `DELETE /api/products/:id/aliases` unlinks it, and
+  `POST /api/products/:id/merge` folds source products into a target: stock is
+  summed, movements and aliases are reassigned to the target, and source rows
+  are deleted. `POST /api/scan` supports `linkProductId` to link an unknown code
+  to an existing product while applying a stock movement in one transaction.
 - **Archive, not delete:** products are archived only when quantity is 0 and can
   be restored from the Archived filter. There is no delete endpoint, so history
   is never cascaded away.
@@ -188,6 +198,10 @@ on the server, ESM on the client, semicolons).
   products, manual creation, search/filter, edit, archive/restore, stats,
   paginated movements, last-admin protection, role changes, password-reset
   session revocation, rate limiting and API no-store.
+- `tests/aliases.test.js` covers merging multiple products (stock sum, alias
+  and movement reassignment), manual alias add/remove, lookup/search by alias,
+  linking unknown scanned codes while checking in/out, rollback on insufficient
+  stock, primary barcode changes/conflicts, and products with only linked codes.
 - Add or update API tests when changing server behaviour. There is no committed
   browser test suite; during development this app was exercised in Chromium
   with Playwright using generated EAN-13/QR images (photo path), a synthetic Y4M

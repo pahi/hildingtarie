@@ -51,17 +51,25 @@ function stockBadgeMarkup(product) {
   return '';
 }
 
+function productCodeList(product) {
+  return [...(product.barcode ? [product.barcode] : []), ...(product.aliases || [])];
+}
+
 function productCardMarkup(product) {
   const action = product.archived
     ? `<button type="button" class="btn btn-soft btn-sm" data-action="restore-product" data-product-id="${product.id}">${icon('restore')}<span>Restore</span></button>`
     : `<button type="button" class="btn btn-soft btn-sm" data-action="open-product" data-product-id="${product.id}">${icon('edit')}<span>Manage</span></button>`;
+  const codes = productCodeList(product);
+  const codeMarkup = codes.length
+    ? `<span class="code-caption">${codes.length > 1 ? 'Codes' : 'Code'}</span><code class="barcode">${esc(codes[0])}</code>${codes.length > 1 ? `<span class="badge badge-muted">+${codes.length - 1}</span>` : ''}`
+    : '<span class="muted">No barcode</span>';
   return `<article class="product-card${product.archived ? ' is-archived' : ''}">
     <div class="product-main">
       <div class="product-thumb" aria-hidden="true">${esc(initials(product.name).slice(0, 1))}</div>
       <div class="product-info">
         <h3 class="product-name">${esc(product.name)}</h3>
         <p class="product-meta">${product.brand ? `${esc(product.brand)} · ` : ''}${esc(product.category)}</p>
-        <p class="product-code">${product.barcode ? `<span class="code-caption">Code</span><code class="barcode">${esc(product.barcode)}</code>` : '<span class="muted">No barcode</span>'}</p>
+        <p class="product-code">${codeMarkup}</p>
       </div>
     </div>
     <div class="product-side">
@@ -81,7 +89,10 @@ export function renderInventoryView() {
         <h1>Inventory</h1>
         <p class="lede">Everything in your shared larder, with stock counts updated as people scan.</p>
       </div>
-      <button type="button" class="btn btn-primary" id="btn-add-product">${icon('plus')}<span>Add product</span></button>
+      <div class="head-actions">
+        <button type="button" class="btn btn-soft" id="btn-merge-products">${icon('merge')}<span>Merge products</span></button>
+        <button type="button" class="btn btn-primary" id="btn-add-product">${icon('plus')}<span>Add product</span></button>
+      </div>
     </div>
 
     <section class="card overview-card" aria-label="Inventory overview">
@@ -126,6 +137,7 @@ export function renderInventoryView() {
   searchInput.addEventListener('search', scheduleSearch);
 
   $('#btn-add-product').addEventListener('click', openAddProductDialog);
+  $('#btn-merge-products').addEventListener('click', () => openMergeProductsDialog());
 
   const categorySelect = $('#inventory-category');
   categorySelect.value = f.category;
@@ -482,8 +494,27 @@ function openProductDialog(product) {
         <span class="badge ${statusClass}">${statusLabel}</span>
         <span class="product-qty-text"><strong>${product.quantity}</strong> ${esc(unit)} on hand</span>
       </div>
-      <code class="barcode">${product.barcode ? esc(product.barcode) : 'No barcode'}</code>
+      <code class="barcode">${product.barcode ? esc(product.barcode) : (product.aliases && product.aliases.length ? `${product.aliases.length} linked code${product.aliases.length === 1 ? '' : 's'}` : 'No barcode')}</code>
     </div>
+
+    <section class="dialog-section">
+      <div class="section-head">
+        <h3>Barcodes counted as this product</h3>
+        <span class="section-note" id="product-code-count"></span>
+      </div>
+      <div id="product-barcode-list" class="barcode-list"></div>
+      <form id="add-alias-form" class="alias-form">
+        <div class="input-row alias-add-row">
+          <input id="alias-barcode-input" name="barcode" type="text" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Add another barcode or QR value" aria-label="Add another barcode or QR value">
+          <button type="submit" class="btn btn-soft btn-sm">${icon('plus')} Link code</button>
+        </div>
+        <p class="form-error" hidden role="alert"></p>
+      </form>
+      <div class="alias-actions">
+        <span class="field-hint">Scanning any linked code updates the same stock count.</span>
+        <button type="button" class="btn btn-soft btn-sm" id="btn-merge-into-product">${icon('merge')} Merge another product</button>
+      </div>
+    </section>
 
     <section class="dialog-section">
       <div class="section-head">
@@ -534,7 +565,7 @@ function openProductDialog(product) {
           <label class="field">Low-stock alert at
             <input name="reorderLevel" type="number" inputmode="numeric" min="0" max="99999" step="1" value="${product.reorderLevel}">
           </label>
-          <label class="field span-2">Barcode / QR value
+          <label class="field span-2">Primary barcode / QR value
             <input name="barcode" type="text" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(product.barcode || '')}" placeholder="Leave blank if there isn't one">
           </label>
           <label class="field span-2">Notes
@@ -555,6 +586,89 @@ function openProductDialog(product) {
       </form>
     </section>
   </div>`);
+
+  const codeList = $('#product-barcode-list');
+  const aliasForm = $('#add-alias-form');
+  const refreshProductCodes = () => {
+    const codes = productCodeList(product);
+    const countEl = $('#product-code-count');
+    if (countEl) countEl.textContent = codes.length ? `${codes.length} ${codes.length === 1 ? 'code' : 'codes'}` : '';
+    if (!codeList) return;
+    const rows = [];
+    if (product.barcode) {
+      rows.push(`<div class="barcode-row"><code class="barcode">${esc(product.barcode)}</code><span class="badge badge-muted">Primary</span></div>`);
+    }
+    (product.aliases || []).forEach((alias, index) => {
+      rows.push(`<div class="barcode-row"><code class="barcode">${esc(alias)}</code><span class="badge badge-ok">Linked</span><button type="button" class="icon-btn" data-remove-alias="${index}" aria-label="Remove linked code">${icon('x')}</button></div>`);
+    });
+    codeList.innerHTML = rows.length
+      ? rows.join('')
+      : '<p class="muted small barcode-empty">No barcode linked yet. Add one below, or scan a code and choose “Link to existing”.</p>';
+  };
+  refreshProductCodes();
+
+  if (codeList) {
+    codeList.addEventListener('click', async (event) => {
+      const button = event.target.closest('[data-remove-alias]');
+      if (!button) return;
+      const index = Number(button.dataset.removeAlias);
+      const barcode = (product.aliases || [])[index];
+      if (!barcode) return;
+      button.disabled = true;
+      try {
+        const data = await api(`/products/${product.id}/aliases`, {
+          method: 'DELETE',
+          body: { barcode }
+        });
+        product.aliases = data.product.aliases || [];
+        refreshProductCodes();
+        showToast('Linked code removed from this product.');
+        if (state.route === 'inventory') loadInventoryProducts({ skeleton: false });
+      } catch (err) {
+        if (err.status === 401) return;
+        button.disabled = false;
+        showToast(err.message, 'error');
+      }
+    });
+  }
+
+  if (aliasForm) {
+    aliasForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      setFormError(aliasForm, '');
+      const input = aliasForm.elements.barcode;
+      const barcode = String(input.value || '').trim();
+      if (!barcode) {
+        setFormError(aliasForm, 'Enter a barcode or QR value first.');
+        input.focus();
+        return;
+      }
+      const button = aliasForm.querySelector('button[type="submit"]');
+      setBusy(button, true, 'Linking…');
+      try {
+        const data = await api(`/products/${product.id}/aliases`, {
+          method: 'POST',
+          body: { barcode }
+        });
+        product.aliases = data.product.aliases || [];
+        input.value = '';
+        setBusy(button, false);
+        refreshProductCodes();
+        showToast('Code linked. Scanning it now updates this product.');
+        if (state.route === 'inventory') loadInventoryProducts({ skeleton: false });
+      } catch (err) {
+        if (err.status === 401) return;
+        setBusy(button, false);
+        setFormError(aliasForm, err.message);
+        if (err.code === 'BARCODE_IN_USE' || err.code === 'ALIAS_EXISTS') input.select && input.select();
+      }
+    });
+  }
+
+  const mergeIntoButton = $('#btn-merge-into-product');
+  if (mergeIntoButton) {
+    mergeIntoButton.addEventListener('click', () => openMergeProductsDialog(product.id));
+  }
 
   const stockForm = $('#product-stock-form');
   const stockQty = stockForm.elements.quantity;
@@ -677,4 +791,188 @@ function openProductDialog(product) {
       }
     });
   }
+}
+
+
+function mergeCodeCount(product) {
+  return (product.barcode ? 1 : 0) + (product.aliases ? product.aliases.length : 0);
+}
+
+async function openMergeProductsDialog(presetTargetId = null) {
+  const trigger = presetTargetId === null ? $('#btn-merge-products') : $('#btn-merge-into-product');
+  if (trigger) setBusy(trigger, true, 'Loading products…');
+  try {
+    const data = await api('/products');
+    if (state.route !== 'inventory') return;
+    const products = data.products;
+    if (trigger) setBusy(trigger, false);
+    if (products.length < 2) {
+      showToast('There need to be at least two active products to merge.', 'error');
+      return;
+    }
+    openMergeDialog(products, presetTargetId);
+  } catch (err) {
+    if (trigger) setBusy(trigger, false);
+    if (err.status !== 401) showToast(err.message, 'error');
+  }
+}
+
+function openMergeDialog(products, presetTargetId = null) {
+  let targetId = products.some((product) => product.id === presetTargetId) ? presetTargetId : products[0].id;
+  const selected = new Set();
+
+  openDialog(`<div class="dialog-card dialog-wide">
+    <div class="dialog-head">
+      <div><p class="eyebrow">Count as one</p><h2>Merge products</h2></div>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="Close">${icon('x')}</button>
+    </div>
+    <p class="lede">Choose the product to keep, then select two or more products to combine. Stock is added together, every barcode keeps working, and activity history is preserved.</p>
+    <form id="merge-products-form" class="form-stack merge-form">
+      <label class="field">Keep this product
+        <select name="targetId" id="merge-target">
+          ${products
+            .map(
+              (product) =>
+                `<option value="${product.id}">${esc(product.name)} — ${product.quantity} ${esc(product.unit)} · ${mergeCodeCount(product)} ${mergeCodeCount(product) === 1 ? 'code' : 'codes'}</option>`
+            )
+            .join('')}
+        </select>
+      </label>
+
+      <div class="merge-picker">
+        <div class="section-head">
+          <h3>Also count as this product</h3>
+          <span class="section-note" id="merge-count"></span>
+        </div>
+        <div class="search-field merge-search">
+          ${icon('search')}
+          <input id="merge-search-input" type="search" placeholder="Filter products" aria-label="Filter products to merge" autocomplete="off" spellcheck="false">
+        </div>
+        <div id="merge-list" class="merge-list" role="group" aria-label="Products to merge"></div>
+      </div>
+
+      <div id="merge-summary" class="merge-summary" hidden></div>
+      <p class="form-error" hidden role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-soft" data-close-dialog>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="merge-submit-btn" disabled>Select products to merge</button>
+      </div>
+    </form>
+  </div>`);
+
+  const form = $('#merge-products-form');
+  const targetSelect = $('#merge-target');
+  const searchInput = $('#merge-search-input');
+  const listEl = $('#merge-list');
+  const summaryEl = $('#merge-summary');
+  const submitBtn = $('#merge-submit-btn');
+  const countEl = $('#merge-count');
+  targetSelect.value = String(targetId);
+
+  const selectedProducts = () => products.filter((product) => selected.has(product.id));
+  const currentTarget = () => products.find((product) => product.id === Number(targetSelect.value)) || products[0];
+
+  const updateSummary = () => {
+    const target = currentTarget();
+    const sources = selectedProducts();
+    const unitsAdded = sources.reduce((sum, product) => sum + product.quantity, 0);
+    const totalQuantity = target.quantity + unitsAdded;
+    const totalCodes = mergeCodeCount(target) + sources.reduce((sum, product) => sum + mergeCodeCount(product), 0);
+    if (countEl) countEl.textContent = `${sources.length} selected`;
+    if (summaryEl) {
+      summaryEl.hidden = sources.length === 0;
+      summaryEl.innerHTML = sources.length
+        ? `${icon('merge')}<span>Keep <strong>${esc(target.name)}</strong> (${target.quantity} ${esc(target.unit)}) and add ${sources.map((p) => `<strong>${esc(p.name)}</strong>`).join(', ')}. Result: <strong>${totalQuantity} ${esc(target.unit)}</strong> across ${totalCodes} ${totalCodes === 1 ? 'code' : 'codes'}.</span>`
+        : '';
+    }
+    submitBtn.disabled = sources.length === 0;
+    submitBtn.textContent = sources.length
+      ? `Merge ${sources.length} ${sources.length === 1 ? 'product' : 'products'} into this one`
+      : 'Select products to merge';
+  };
+
+  const renderMergeList = () => {
+    const target = currentTarget();
+    selected.delete(target.id);
+    const query = String(searchInput.value || '').trim().toLowerCase();
+    const others = products.filter((product) => {
+      if (product.id === target.id) return false;
+      if (!query) return true;
+      const haystack = [product.name, product.brand, product.barcode, ...(product.aliases || [])]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(query);
+    });
+    if (!others.length) {
+      listEl.innerHTML = `<p class="muted small merge-empty">${query ? 'No other products match that filter.' : 'There are no other active products to merge.'}</p>`;
+      updateSummary();
+      return;
+    }
+    listEl.innerHTML = others
+      .map(
+        (product) => `<label class="merge-item">
+          <input type="checkbox" value="${product.id}" ${selected.has(product.id) ? 'checked' : ''}>
+          <span class="product-thumb" aria-hidden="true">${esc(initials(product.name).slice(0, 1))}</span>
+          <span class="merge-item-copy">
+            <strong>${esc(product.name)}</strong>
+            <span>${product.quantity} ${esc(product.unit)} · ${mergeCodeCount(product)} ${mergeCodeCount(product) === 1 ? 'code' : 'codes'}${product.brand ? ` · ${esc(product.brand)}` : ''}</span>
+          </span>
+        </label>`
+      )
+      .join('');
+    updateSummary();
+  };
+
+  targetSelect.addEventListener('change', () => {
+    targetId = Number(targetSelect.value);
+    selected.delete(targetId);
+    renderMergeList();
+  });
+  searchInput.addEventListener('input', renderMergeList);
+  listEl.addEventListener('change', (event) => {
+    if (!event.target.matches('input[type="checkbox"]')) return;
+    const id = Number(event.target.value);
+    if (event.target.checked) selected.add(id);
+    else selected.delete(id);
+    updateSummary();
+  });
+
+  renderMergeList();
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    setFormError(form, '');
+    const target = currentTarget();
+    const sources = selectedProducts();
+    if (!sources.length) {
+      setFormError(form, 'Select at least one other product to merge.');
+      return;
+    }
+    if (
+      !window.confirm(
+        `Merge ${sources.map((p) => `“${p.name}”`).join(', ')} into “${target.name}”? Their stock will be added together and their barcodes will keep working.`
+      )
+    ) {
+      return;
+    }
+    setBusy(submitBtn, true, 'Merging…');
+    try {
+      const data = await api(`/products/${target.id}/merge`, {
+        method: 'POST',
+        body: { sourceIds: sources.map((product) => product.id) }
+      });
+      closeDialog();
+      showToast(
+        `Merged ${sources.length} ${sources.length === 1 ? 'product' : 'products'} into “${data.product.name}” — now ${data.product.quantity} ${data.product.unit} in stock.`
+      );
+      if (state.route === 'inventory') {
+        await Promise.all([loadInventoryProducts({ skeleton: false }), loadInventoryStats()]);
+      }
+    } catch (err) {
+      if (err.status === 401) return;
+      setBusy(submitBtn, false);
+      setFormError(form, err.message);
+    }
+  });
 }

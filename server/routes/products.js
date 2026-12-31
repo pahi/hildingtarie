@@ -3,12 +3,12 @@
 const express = require('express');
 const { HttpError } = require('../errors');
 const { withTransaction } = require('../db');
+const { createCatalog } = require('../catalog');
 const {
   cleanString,
   parseInteger,
   normalizeBarcode,
   normalizeOptionalBarcode,
-  serializeProduct,
   CATEGORY_FALLBACK,
   UNIT_FALLBACK
 } = require('../validation');
@@ -17,10 +17,27 @@ function isUniqueError(err) {
   return Boolean(err && /UNIQUE constraint failed/i.test(String(err.message || '')));
 }
 
+function parseProductId(value) {
+  const id = Number(value);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'Product not found.');
+  }
+  return id;
+}
+
 function createProductsRouter({ db }) {
   const router = express.Router();
-  const getById = db.prepare('SELECT * FROM products WHERE id = ?');
-  const getByBarcode = db.prepare('SELECT * FROM products WHERE barcode = ?');
+  const catalog = createCatalog(db);
+  const {
+    getById,
+    getByPrimaryBarcode,
+    getAliasOwner,
+    insertAlias,
+    deleteAlias,
+    withAliases,
+    findRowByBarcode
+  } = catalog;
+
   const insertProduct = db.prepare(`
     INSERT INTO products
       (barcode, name, brand, category, unit, quantity, reorder_level, notes, archived, created_at, updated_at)
@@ -33,14 +50,28 @@ function createProductsRouter({ db }) {
   const listCategories = db.prepare(
     "SELECT DISTINCT category FROM products WHERE archived = 0 AND TRIM(category) <> '' ORDER BY category COLLATE NOCASE"
   );
+  const moveMovements = db.prepare('UPDATE stock_movements SET product_id = ? WHERE product_id = ?');
+  const moveAliases = db.prepare('UPDATE product_aliases SET product_id = ? WHERE product_id = ?');
+  const updateBarcode = db.prepare('UPDATE products SET barcode = ? WHERE id = ?');
+  const updateQuantity = db.prepare('UPDATE products SET quantity = ?, updated_at = ? WHERE id = ?');
+  const deleteProduct = db.prepare('DELETE FROM products WHERE id = ?');
+
+  function barcodeInUseError(owner) {
+    return new HttpError(
+      409,
+      'BARCODE_IN_USE',
+      `That code already belongs to “${owner.name}”. Merge that product into this one instead.`,
+      { productId: owner.id, productName: owner.name }
+    );
+  }
 
   router.get('/lookup', (req, res) => {
     const barcode = normalizeBarcode(req.query.barcode);
-    const row = getByBarcode.get(barcode);
+    const row = findRowByBarcode(barcode);
     if (!row) {
       throw new HttpError(404, 'NOT_FOUND', 'No product is linked to that code yet.');
     }
-    res.json({ product: serializeProduct(row) });
+    res.json({ product: withAliases(row) });
   });
 
   router.get('/', (req, res) => {
@@ -58,9 +89,13 @@ function createProductsRouter({ db }) {
         instr(lower(name), ?) > 0 OR
         instr(lower(brand), ?) > 0 OR
         instr(lower(COALESCE(barcode, '')), ?) > 0 OR
-        instr(lower(category), ?) > 0
+        instr(lower(category), ?) > 0 OR
+        EXISTS (
+          SELECT 1 FROM product_aliases a
+          WHERE a.product_id = products.id AND instr(lower(a.barcode), ?) > 0
+        )
       )`);
-      params.push(needle, needle, needle, needle);
+      params.push(needle, needle, needle, needle, needle);
     }
     if (category) {
       where.push('category = ?');
@@ -79,7 +114,7 @@ function createProductsRouter({ db }) {
       .all(...params);
 
     res.json({
-      products: rows.map(serializeProduct),
+      products: rows.map(withAliases),
       categories: listCategories.all().map((row) => row.category)
     });
   });
@@ -111,6 +146,12 @@ function createProductsRouter({ db }) {
 
     let productId;
     withTransaction(db, () => {
+      if (barcode !== null) {
+        const owner = findRowByBarcode(barcode);
+        if (owner) {
+          throw new HttpError(409, 'DUPLICATE_BARCODE', 'A product with this barcode already exists (it may be archived).');
+        }
+      }
       let result;
       try {
         result = insertProduct.run(
@@ -137,14 +178,11 @@ function createProductsRouter({ db }) {
       }
     });
 
-    res.status(201).json({ product: serializeProduct(getById.get(productId)) });
+    res.status(201).json({ product: withAliases(getById.get(productId)) });
   });
 
   router.patch('/:id', (req, res) => {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) {
-      throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'Product not found.');
-    }
+    const id = parseProductId(req.params.id);
     const existing = getById.get(id);
     if (!existing) {
       throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'Product not found.');
@@ -152,10 +190,30 @@ function createProductsRouter({ db }) {
     const body = req.body || {};
     const sets = [];
     const params = [];
+    let clearOwnAlias = null;
 
     if (body.barcode !== undefined) {
+      const newBarcode = normalizeOptionalBarcode(body.barcode);
+      if (newBarcode !== null && newBarcode !== existing.barcode) {
+        const primaryOwner = getByPrimaryBarcode.get(newBarcode);
+        if (primaryOwner && primaryOwner.id !== id) {
+          throw new HttpError(409, 'DUPLICATE_BARCODE', 'Another product already uses that barcode.');
+        }
+        const aliasOwner = getAliasOwner.get(newBarcode);
+        if (aliasOwner) {
+          if (aliasOwner.product_id !== id) {
+            const owner = getById.get(aliasOwner.product_id);
+            throw new HttpError(
+              409,
+              'DUPLICATE_BARCODE',
+              owner ? `That barcode is already linked to “${owner.name}”.` : 'Another product already uses that barcode.'
+            );
+          }
+          clearOwnAlias = newBarcode;
+        }
+      }
       sets.push('barcode = ?');
-      params.push(normalizeOptionalBarcode(body.barcode));
+      params.push(newBarcode);
     }
     if (body.name !== undefined) {
       sets.push('name = ?');
@@ -207,16 +265,141 @@ function createProductsRouter({ db }) {
     sets.push('updated_at = ?');
     params.push(new Date().toISOString(), id);
 
+    withTransaction(db, () => {
+      try {
+        if (clearOwnAlias) deleteAlias.run(id, clearOwnAlias);
+        db.prepare(`UPDATE products SET ${sets.join(', ')} WHERE id = ?`).run(...params);
+      } catch (err) {
+        if (isUniqueError(err)) {
+          throw new HttpError(409, 'DUPLICATE_BARCODE', 'Another product already uses that barcode.');
+        }
+        throw err;
+      }
+    });
+
+    res.json({ product: withAliases(getById.get(id)) });
+  });
+
+  router.post('/:id/aliases', (req, res) => {
+    const id = parseProductId(req.params.id);
+    const product = getById.get(id);
+    if (!product) {
+      throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'Product not found.');
+    }
+    const barcode = normalizeBarcode((req.body || {}).barcode);
+
+    if (product.barcode === barcode) {
+      throw new HttpError(409, 'ALIAS_EXISTS', 'That code is already this product’s primary barcode.');
+    }
+    const primaryOwner = getByPrimaryBarcode.get(barcode);
+    if (primaryOwner && primaryOwner.id !== id) {
+      throw barcodeInUseError(primaryOwner);
+    }
+    const aliasOwner = getAliasOwner.get(barcode);
+    if (aliasOwner) {
+      if (aliasOwner.product_id === id) {
+        throw new HttpError(409, 'ALIAS_EXISTS', 'That code is already linked to this product.');
+      }
+      const owner = getById.get(aliasOwner.product_id);
+      if (owner) throw barcodeInUseError(owner);
+      throw new HttpError(409, 'BARCODE_IN_USE', 'That code is already linked to another product.');
+    }
+
     try {
-      db.prepare(`UPDATE products SET ${sets.join(', ')} WHERE id = ?`).run(...params);
+      insertAlias.run(barcode, id, new Date().toISOString());
     } catch (err) {
       if (isUniqueError(err)) {
-        throw new HttpError(409, 'DUPLICATE_BARCODE', 'Another product already uses that barcode.');
+        throw new HttpError(409, 'BARCODE_IN_USE', 'That code is already linked to another product.');
       }
       throw err;
     }
 
-    res.json({ product: serializeProduct(getById.get(id)) });
+    res.status(201).json({ product: withAliases(getById.get(id)) });
+  });
+
+  router.delete('/:id/aliases', (req, res) => {
+    const id = parseProductId(req.params.id);
+    if (!getById.get(id)) {
+      throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'Product not found.');
+    }
+    const barcode = normalizeBarcode((req.body || {}).barcode);
+    const result = deleteAlias.run(id, barcode);
+    if (Number(result.changes) === 0) {
+      throw new HttpError(404, 'ALIAS_NOT_FOUND', 'That code is not linked to this product.');
+    }
+    res.json({ product: withAliases(getById.get(id)) });
+  });
+
+  router.post('/:id/merge', (req, res) => {
+    const targetId = parseProductId(req.params.id);
+    const body = req.body || {};
+    if (!Array.isArray(body.sourceIds) || body.sourceIds.length === 0) {
+      throw new HttpError(400, 'INVALID_INPUT', 'Choose at least one other product to merge.');
+    }
+    const uniqueIds = [
+      ...new Set(
+        body.sourceIds.map((value) =>
+          parseInteger(value, { label: 'Product to merge', min: 1, max: 2147483647 })
+        )
+      )
+    ];
+    const sourceIds = uniqueIds.filter((sourceId) => sourceId !== targetId);
+    if (sourceIds.length === 0) {
+      throw new HttpError(400, 'INVALID_INPUT', 'Choose at least one other product to merge.');
+    }
+
+    const now = new Date().toISOString();
+    let result;
+    withTransaction(db, () => {
+      const target = getById.get(targetId);
+      if (!target) {
+        throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'Product not found.');
+      }
+      if (target.archived) {
+        throw new HttpError(409, 'ARCHIVED', 'Restore this product before merging other items into it.');
+      }
+
+      const sources = [];
+      for (const sourceId of sourceIds) {
+        const source = getById.get(sourceId);
+        if (!source) {
+          throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'One of the selected products no longer exists.');
+        }
+        sources.push(source);
+      }
+
+      let targetBarcode = target.barcode;
+      let totalQuantity = target.quantity;
+
+      for (const source of sources) {
+        moveMovements.run(targetId, source.id);
+        moveAliases.run(targetId, source.id);
+
+        if (source.barcode) {
+          if (targetBarcode === null) {
+            updateBarcode.run(source.barcode, targetId);
+            targetBarcode = source.barcode;
+          } else {
+            try {
+              insertAlias.run(source.barcode, targetId, now);
+            } catch (err) {
+              if (isUniqueError(err)) {
+                throw new HttpError(409, 'BARCODE_IN_USE', 'One of the selected products has a barcode that is already linked elsewhere.');
+              }
+              throw err;
+            }
+          }
+        }
+
+        totalQuantity += source.quantity;
+        deleteProduct.run(source.id);
+      }
+
+      updateQuantity.run(totalQuantity, now, targetId);
+      result = { product: withAliases(getById.get(targetId)), mergedIds: sourceIds };
+    });
+
+    res.json(result);
   });
 
   return router;

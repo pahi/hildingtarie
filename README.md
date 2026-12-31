@@ -140,6 +140,14 @@ Stop with `service larder stop` (sends `SIGTERM` to Node so the server shuts dow
 - Archiving is only allowed when stock is zero, so history is not lost; archived products stay under the Archived filter and can be restored.
 - **Add product** creates an item by hand, with an optional barcode and optional starting stock.
 
+### Counting different barcodes as one product
+
+The same milk can arrive with different pack barcodes. Larder can treat them as one stock item:
+
+- When scanning a new code, choose **Link to existing** in the “New code” dialog, pick the product it belongs to, and record the check-in/out. That barcode is linked to the product and updates the same stock count from then on.
+- Use **Inventory → Merge products** to combine two or more existing products. Choose the product to keep and select the products to merge into it. Their stock is added together, every barcode keeps working, and their activity history is preserved.
+- In **Manage → Barcodes counted as this product**, you can add or remove linked barcodes. The primary barcode can be changed under **Product details**. Searching by any linked barcode finds the product.
+
 ### Activity
 
 A day-grouped timeline of every stock movement, showing the user, product, quantity, unit, time and note. Older movements load in pages.

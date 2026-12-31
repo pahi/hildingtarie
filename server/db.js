@@ -40,6 +40,13 @@ CREATE TABLE IF NOT EXISTS products (
 CREATE INDEX IF NOT EXISTS idx_products_name ON products(name COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
 
+CREATE TABLE IF NOT EXISTS product_aliases (
+  barcode TEXT PRIMARY KEY,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_aliases_product ON product_aliases(product_id);
+
 CREATE TABLE IF NOT EXISTS stock_movements (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
