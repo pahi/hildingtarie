@@ -92,7 +92,7 @@ function authHeroMarkup() {
   return `<section class="auth-hero">
     <div class="brand brand-auth">
       <img src="${assetUrl('icons/icon.svg')}" alt="" width="40" height="40">
-      <span class="brand-name">Larder</span>
+      <span class="brand-name">Hildingtarie</span>
     </div>
     <div class="auth-hero-copy">
       <p class="eyebrow">Home inventory, simplified</p>
@@ -130,12 +130,12 @@ function showAuth(mode = 'login', { notice = '' } = {}) {
   const isLogin = mode === 'login';
 
   const eyebrow = isSetup ? 'First-run setup' : isRegister ? 'Create account' : 'Sign in';
-  const title = isSetup ? 'Set up your larder' : isRegister ? 'Join the larder' : 'Welcome back';
+  const title = isSetup ? 'Set up Hildingtarie' : isRegister ? 'Join Hildingtarie' : 'Welcome back';
   const lede = isSetup
     ? 'Create the first account. As admin, you can add household members from the Team page.'
     : isRegister
       ? 'Create an account to scan and track shared stock under your own name.'
-      : 'Sign in to scan, stock and track your shared pantry.';
+      : 'Sign in to scan, stock and track your shared inventory.';
   const submitLabel = isSetup ? 'Create admin account' : isRegister ? 'Create account' : 'Sign in';
 
   const accountFields = `

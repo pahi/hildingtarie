@@ -1,4 +1,4 @@
-# Larder — Home Inventory
+# Hildingtarie — Home Inventory
 
 A shared home inventory you run yourself. Scan grocery and household barcodes or QR codes with your iPhone camera, check things in and out, and see exactly who changed what.
 
@@ -13,7 +13,7 @@ A shared home inventory you run yourself. Scan grocery and household barcodes or
 
 ## Quick start
 
-Requires **Node.js 22.13 or newer** (Larder uses Node's built-in SQLite driver; there is no native SQLite module to compile).
+Requires **Node.js 22.13 or newer** (Hildingtarie uses Node's built-in SQLite driver; there is no native SQLite module to compile).
 
 ```bash
 npm install
@@ -22,7 +22,7 @@ npm start
 
 Open <http://localhost:3000>. The first visit asks you to create an admin account. After that, go to **Team → Add a member** to create accounts for the other people in your household.
 
-`npm start` builds the browser bundle into `public/app.js` and starts the server. The database is created automatically at `data/larder.sqlite`.
+`npm start` builds the browser bundle into `public/app.js` and starts the server. The database is created automatically at `data/hildingtarie.sqlite`.
 
 ---
 
@@ -42,7 +42,7 @@ On first use this creates a small local certificate authority in `.cert/` (reuse
 
 1. Send `.cert/ca.pem` to the iPhone (AirDrop is easiest) and install the profile when prompted:
    **Settings → Profile Downloaded → Install**.
-2. Enable full trust for it: **Settings → General → About → Certificate Trust Settings → turn on full trust for “Larder Local CA”**.
+2. Enable full trust for it: **Settings → General → About → Certificate Trust Settings → turn on full trust for “Hildingtarie Local CA”**.
 3. Open the printed `https://…:3443` **Network** address in Safari. Allow camera access when asked.
 
 Notes:
@@ -50,7 +50,7 @@ Notes:
 - The phone and computer must be on the same network. On macOS, allow incoming connections for `node` if the firewall prompts.
 - If your network address changes (DHCP), run `npm run cert` again and restart `npm run https`. The existing CA is kept, so the iPhone does not need to reinstall it; only the server certificate is re-issued.
 - Certificates cover `localhost`, the machine's `.local` hostname, and the current LAN IPv4 addresses detected when the certificate is generated. For other hostnames, pass extra SAN entries:
-  `EXTRA_SAN="DNS:larder.lan,IP:192.168.1.50" npm run cert`.
+  `EXTRA_SAN="DNS:hildingtarie.lan,IP:192.168.1.50" npm run cert`.
 
 ### Option B — HTTPS tunnel or reverse proxy (often easiest)
 
@@ -69,14 +69,14 @@ If you run behind a TLS-terminating reverse proxy, set `TRUST_PROXY=1` in `.env`
 
 ### Hosting under a subpath
 
-When Larder is exposed at a URL like `https://example.org/hildingtarie/` (rather than the domain root), add the prefix to `.env` and restart:
+When Hildingtarie is exposed at a URL like `https://example.org/hildingtarie/` (rather than the domain root), add the prefix to `.env` and restart:
 
 ```dotenv
 BASE_PATH=/hildingtarie/
 TRUST_PROXY=1
 ```
 
-Then restart the server (`npm start` / `npm run https`). Larder generates asset/API URLs under that prefix. It works whether the reverse proxy strips the prefix before forwarding (`proxy_pass http://127.0.0.1:3000/;`) or forwards it intact (`proxy_pass http://127.0.0.1:3000;`): the server itself accepts both forms and strips the configured prefix when it arrives intact. With `TRUST_PROXY=1`, also forward the original host/protocol so session cookies and same-origin checks see the public HTTPS URL:
+Then restart the server (`npm start` / `npm run https`). Hildingtarie generates asset/API URLs under that prefix. It works whether the reverse proxy strips the prefix before forwarding (`proxy_pass http://127.0.0.1:3000/;`) or forwards it intact (`proxy_pass http://127.0.0.1:3000;`): the server itself accepts both forms and strips the configured prefix when it arrives intact. With `TRUST_PROXY=1`, also forward the original host/protocol so session cookies and same-origin checks see the public HTTPS URL:
 
 ```nginx
 location /hildingtarie/ {
@@ -92,35 +92,35 @@ location /hildingtarie/ {
 
 ### Running as a FreeBSD rc.d service
 
-`scripts/larder.rc` is a FreeBSD `rc.subr` script that starts the Node server under FreeBSD's `daemon(8)` supervisor, appends output to `/var/log/larder.log`, and runs the client bundle build (`scripts/build.mjs`) before each start by default.
+`scripts/hildingtarie.rc` is a FreeBSD `rc.subr` script that starts the Node server under FreeBSD's `daemon(8)` supervisor, appends output to `/var/log/hildingtarie.log`, and runs the client bundle build (`scripts/build.mjs`) before each start by default.
 
 ```bash
-install -m 755 /opt/hildingtarie/scripts/larder.rc /usr/local/etc/rc.d/larder
-sysrc larder_enable=YES
-service larder start
-service larder status
-tail -f /var/log/larder.log
+install -m 755 /opt/hildingtarie/scripts/hildingtarie.rc /usr/local/etc/rc.d/hildingtarie
+sysrc hildingtarie_enable=YES
+service hildingtarie start
+service hildingtarie status
+tail -f /var/log/hildingtarie.log
 ```
 
-It defaults to `/opt/hildingtarie`, `/usr/local/bin/node`, `/var/log/larder.log`, and `larder_user=root`. Override any setting with `sysrc`, for example `sysrc larder_user=larder`, `sysrc larder_build=NO`.
+It defaults to `/opt/hildingtarie`, `/usr/local/bin/node`, `/var/log/hildingtarie.log`, and `hildingtarie_user=root`. Override any setting with `sysrc`, for example `sysrc hildingtarie_user=hildingtarie`, `sysrc hildingtarie_build=NO`.
 
 To run as an unprivileged user instead of root:
 
 ```bash
-pw groupadd larder
-pw useradd larder -g larder -m -d /var/db/larder -s /usr/sbin/nologin -c "Larder service"
-install -d -m 750 -o larder -g larder /opt/hildingtarie/data
-chown larder:larder /opt/hildingtarie/.env   # if the file exists
-sysrc larder_user=larder
-service larder restart
+pw groupadd hildingtarie
+pw useradd hildingtarie -g hildingtarie -m -d /var/db/hildingtarie -s /usr/sbin/nologin -c "Hildingtarie service"
+install -d -m 750 -o hildingtarie -g hildingtarie /opt/hildingtarie/data
+chown hildingtarie:hildingtarie /opt/hildingtarie/.env   # if the file exists
+sysrc hildingtarie_user=hildingtarie
+service hildingtarie restart
 ```
 
-Stop with `service larder stop` (sends `SIGTERM` to Node so the server shuts down gracefully). If you use a dedicated user and HTTPS certificates in `.cert/`, make sure that user can read them, or keep using the reverse-proxy HTTPS setup above.
+Stop with `service hildingtarie stop` (sends `SIGTERM` to Node so the server shuts down gracefully). If you use a dedicated user and HTTPS certificates in `.cert/`, make sure that user can read them, or keep using the reverse-proxy HTTPS setup above.
 
 
 ---
 
-## Using Larder
+## Using Hildingtarie
 
 ### Scan & stock
 
@@ -130,7 +130,7 @@ Stop with `service larder stop` (sends `SIGTERM` to Node so the server shuts dow
 - **Scan from photo** lets you pick an iPhone photo or take one; the app tries the image at several rotations and decodes the first barcode/QR code it finds. This works even on a plain HTTP page.
 - **Or enter a code by hand** is useful for damaged or missing barcodes.
 - **Scan next** after a successful movement closes the dialog and immediately reopens the camera.
-- When an archived product is scanned, Larder asks before restoring it.
+- When an archived product is scanned, Hildingtarie asks before restoring it.
 - 12-digit UPC-A codes and their 13-digit EAN-13 form with a leading zero are normalised to the same product.
 
 ### Inventory
@@ -142,7 +142,7 @@ Stop with `service larder stop` (sends `SIGTERM` to Node so the server shuts dow
 
 ### Counting different barcodes as one product
 
-The same milk can arrive with different pack barcodes. Larder can treat them as one stock item:
+The same milk can arrive with different pack barcodes. Hildingtarie can treat them as one stock item:
 
 - When scanning a new code, choose **Link to existing** in the “New code” dialog, pick the product it belongs to, and record the check-in/out. That barcode is linked to the product and updates the same stock count from then on.
 - Use **Inventory → Merge products** to combine two or more existing products. Choose the product to keep and select the products to merge into it. Their stock is added together, every barcode keeps working, and their activity history is preserved.
@@ -174,8 +174,8 @@ Copy `.env.example` to `.env` and adjust as needed. Environment variables:
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP port |
-| `LARDER_HOST` | `0.0.0.0` | Interface/address to bind (use `127.0.0.1` if a local proxy only should reach it). Bare `HOST` is ignored unless it is an IP literal or `localhost`, because shells commonly export `HOST=<hostname>`. |
-| `DB_PATH` | `./data/larder.sqlite` | SQLite database file (relative paths resolve from the project folder) |
+| `HILDINGTARIE_HOST` | `0.0.0.0` | Interface/address to bind (use `127.0.0.1` if a local proxy only should reach it). Legacy `LARDER_HOST` is still accepted. Bare `HOST` is ignored unless it is an IP literal or `localhost`, because shells commonly export `HOST=<hostname>`. |
+| `DB_PATH` | `./data/hildingtarie.sqlite` | SQLite database file (relative paths resolve from the project folder). Existing installs that still have `data/larder.sqlite` keep using that file automatically. |
 | `BASE_PATH` | `/` | Public URL prefix when hosted under a subpath, e.g. `/hildingtarie/` |
 | `HTTPS_PORT` | `3443` | HTTPS port when started with `npm run https` or `HTTPS=1` |
 | `HTTPS` | unset | Set to `1` to serve HTTPS directly with `TLS_CERT`/`TLS_KEY` |
@@ -188,15 +188,24 @@ Do not enable open sign-ups or expose the HTTP port directly to the public inter
 
 ---
 
+## Upgrading from the previous “Larder” name
+
+Renaming is backwards-compatible with existing data and sessions:
+
+- If `data/larder.sqlite` exists and `data/hildingtarie.sqlite` does not, the server keeps using the existing database automatically. No data is lost; just keep backing up whichever file is present.
+- Existing browsers with the old `larder_session` cookie remain signed in; the old cookie is cleared and replaced on the next login/logout.
+- The FreeBSD service is now `hildingtarie`: install `scripts/hildingtarie.rc`, enable `hildingtarie_enable=YES`, and remove the old `larder` service/script. Rename any custom `larder_*` rc.conf settings to `hildingtarie_*`.
+- `LARDER_HOST` / `LARDER_BASE_PATH` are still accepted as legacy env aliases.
+
 ## Data and backups
 
-- Database: `data/larder.sqlite` (SQLite in WAL mode).
-- Easiest backup: stop the server, then copy `data/larder.sqlite` (and any `-wal`/`-shm` files if present).
+- Database: `data/hildingtarie.sqlite` (SQLite in WAL mode).
+- Easiest backup: stop the server, then copy `data/hildingtarie.sqlite` (and any `-wal`/`-shm` files if present).
 - Or make a consistent online backup with the SQLite CLI:
 
   ```bash
   mkdir -p backup
-  sqlite3 data/larder.sqlite ".backup 'backup/larder-$(date +%F).sqlite'"
+  sqlite3 data/hildingtarie.sqlite ".backup 'backup/hildingtarie-$(date +%F).sqlite'"
   ```
 
 There are no uploaded product images or other binary assets in the database.
@@ -247,7 +256,7 @@ The browser bundle is built with esbuild and is ignored by git; `npm start`, `np
 - **Camera preview stays black / permission denied** — make sure the iPhone is on an `https://` URL, allow camera access (iPhone: **Settings → Safari → Camera**), close other apps using the camera, then tap **Start camera** again. Or use photo/manual scanning.
 - **Certificate warning on iPhone** — install `.cert/ca.pem`, then enable full trust under **Settings → General → About → Certificate Trust Settings**.
 - **Barcode not recognised** — use good light, hold the code 15–20 cm away so it fills a good part of the viewfinder, or try **Scan from photo**. If the label is damaged, type the digits by hand.
-- **A new item is not found after scanning** — when a scanned code is unknown, Larder asks you to name it and checks it in first; afterwards it is linked to that code for everyone.
-- **404s for `styles.css`, `app.js`, icons or manifest behind a reverse proxy** — Larder is probably mounted under a subpath. Set `BASE_PATH=/your-prefix/` in `.env`, restart, and make sure the proxy forwards that path to the backend (stripped or intact both work).
+- **A new item is not found after scanning** — when a scanned code is unknown, Hildingtarie asks you to name it and checks it in first; afterwards it is linked to that code for everyone.
+- **404s for `styles.css`, `app.js`, icons or manifest behind a reverse proxy** — Hildingtarie is probably mounted under a subpath. Set `BASE_PATH=/your-prefix/` in `.env`, restart, and make sure the proxy forwards that path to the backend (stripped or intact both work).
 - **Can't sign in** — usernames are case-insensitive. An admin can reset a forgotten password from the Team page.
-- **`EAI_ADDRFAMILY` / cannot listen on a hostname** — Larder binds with `LARDER_HOST` (default `0.0.0.0`), not the bare `HOST` environment variable that some shells set to the machine's hostname. Put `LARDER_HOST=0.0.0.0` in `.env` if you want to set it explicitly.
+- **`EAI_ADDRFAMILY` / cannot listen on a hostname** — Hildingtarie binds with `HILDINGTARIE_HOST` (default `0.0.0.0`), not the bare `HOST` environment variable that some shells set to the machine's hostname. Put `HILDINGTARIE_HOST=0.0.0.0` in `.env` if you want to set it explicitly.

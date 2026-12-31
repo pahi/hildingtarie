@@ -1,10 +1,10 @@
-# AGENTS.md — Larder
+# AGENTS.md — Hildingtarie
 
 Guidance for coding agents and humans working in this repository.
 
 ## What this is
 
-**Larder** is a self-hosted, multi-user home inventory web app. Users scan retail
+**Hildingtarie** is a self-hosted, multi-user home inventory web app. Users scan retail
 barcodes and QR codes with their phone camera, check stock in and out, and every
 movement is recorded against the signed-in account.
 
@@ -13,7 +13,7 @@ movement is recorded against the signed-in account.
 - **Client:** vanilla ES modules, no framework, bundled by esbuild into
   `public/app.js` (gitignored). Camera decoding is client-side with ZXing
   (`@zxing/browser` + `@zxing/library`).
-- **Persistence:** SQLite at `data/larder.sqlite` (gitignored), WAL mode.
+- **Persistence:** SQLite at `data/hildingtarie.sqlite` (gitignored), WAL mode.
 - **Runtime deps:** `express`, `@zxing/browser`, `@zxing/library`. Dev: `esbuild`.
   Do not add a second framework, ORM, icon font or CDN without a strong reason.
 - **Remote:** `origin` = `git@192.168.23.221:hildingtarie.git`, default branch
@@ -39,7 +39,7 @@ on the server, ESM on the client, semicolons).
 | Path | Role |
 |---|---|
 | `server/index.js` | Config/env parsing, HTTP or HTTPS listener, graceful shutdown |
-| `server/host.js` | Safe bind-host resolution (`LARDER_HOST`, ignores shell `HOST` hostname) |
+| `server/host.js` | Safe bind-host resolution (`HILDINGTARIE_HOST`, ignores shell `HOST` hostname) |
 | `server/app.js` | Express assembly, security headers/CSP, CSRF + JSON checks, API mount, errors |
 | `server/db.js` | Schema (`users`, `sessions`, `products`, `stock_movements`), `withTransaction` |
 | `server/auth.js` | scrypt passwords, session tokens/cookies, auth middleware |
@@ -58,7 +58,7 @@ on the server, ESM on the client, semicolons).
 | `client/views/activity.js` | Day-grouped movement timeline + pagination |
 | `client/views/team.js` | Member list, add member, role toggle, password reset dialog |
 | `public/` | Static shell, CSS, icons, manifest, built `app.js` (gitignored) |
-| `scripts/` | esbuild script, cert generation/HTTPS helper, optional icon generator, FreeBSD `larder.rc` service script |
+| `scripts/` | esbuild script, cert generation/HTTPS helper, optional icon generator, FreeBSD `hildingtarie.rc` service script |
 | `tests/api.test.js`, `tests/signup.test.js`, `tests/host.test.js`, `tests/base-path.test.js`, `tests/aliases.test.js`, `tests/migration.test.js` | Node test API/session/config/subpath/alias-merge/migration suites |
 | `README.md` | User-facing setup, iPhone HTTPS, config, backups, troubleshooting |
 
@@ -69,7 +69,7 @@ on the server, ESM on the client, semicolons).
   `/api/auth/register` creates members). Login uses case-insensitive usernames.
   scrypt hashes are parsed from the stored string; session tokens are random
   256-bit values and only their SHA-256 is stored in `sessions`.
-- **Cookies:** `larder_session`, `HttpOnly`, `SameSite=Lax`, 30 days, `Secure`
+- **Cookies:** `hildingtarie_session`, `HttpOnly`, `SameSite=Lax`, 30 days, `Secure`
   when `req.secure` (set `TRUST_PROXY=1` behind a TLS-terminating proxy).
 - **CSRF:** all mutating `/api` requests must be JSON (`Content-Type`) and, when
   `Origin` is present, its host must match `Host` (or `X-Forwarded-Host` when
@@ -78,6 +78,14 @@ on the server, ESM on the client, semicolons).
   every change inserts a `stock_movements` row (`kind` `in`/`out`, signed by
   UI). Manual products may have `barcode = NULL`; stock changes for them go
   through `POST /api/products/:id/stock`, while scanning uses `POST /api/scan`.
+- **Renamed from Larder:** defaults/identifiers now use Hildingtarie
+  (`hildingtarie_session`, `HILDINGTARIE_HOST`, `HILDINGTARIE_BASE_META`,
+  `data/hildingtarie.sqlite`, `scripts/hildingtarie.rc`). Backwards
+  compatibility is intentionally kept for existing deployments: legacy
+  `larder_session` cookie is accepted and cleared on login/logout,
+  `LARDER_HOST` / `LARDER_BASE_PATH` env aliases still work, and if
+  `data/larder.sqlite` exists while `data/hildingtarie.sqlite` does not it is
+  used automatically. Do not remove those fallbacks without a data migration.
 - **Creator attribution:** `products.created_by` stores the user who added the
   product (set by both product creation paths); product responses expose
   `createdByName`/`createdByUsername`. Stock changes keep their own `user_id` in
@@ -99,13 +107,13 @@ on the server, ESM on the client, semicolons).
   is never cascaded away.
 - **Stats:** computed live from `products` + today's movements; `checkedInToday`
   / `checkedOutToday` use server-local midnight converted to UTC ISO.
-- **Bind address:** comes from `LARDER_HOST` (falling back to `0.0.0.0`). Do not
+- **Bind address:** comes from `HILDINGTARIE_HOST` (falling back to `0.0.0.0`). Do not
   read bare `HOST` directly — shells export `HOST=<hostname>`, which makes
   `server.listen()` fail with `EAI_ADDRFAMILY`. Legacy `HOST` is only accepted
   from `server/host.js` when it is an IP literal or `localhost`.
 - **Subpath hosting (`BASE_PATH`):** default `/` keeps asset URLs relative; when
   configured (e.g. `/hildingtarie/`), `server/app.js` injects
-  `<meta name="larder-base">`, fills the `{{BASE}}` placeholders in
+  `<meta name="hildingtarie-base">`, fills the `{{BASE}}` placeholders in
   `public/index.html`, and strips a forwarded prefix from incoming URLs (so both
   prefix-stripping and prefix-preserving proxies work). The client must build
   asset/API URLs via `assetUrl()` / `apiUrl()` in `client/core.js`; never add a
@@ -157,7 +165,7 @@ on the server, ESM on the client, semicolons).
     `npm install` first.
 11. **Subpath-safe URLs.** Never hardcode root-absolute static/API/media URLs
     (`/styles.css`, `/icons/...`, `/api/...`) in HTML or client JS. Keep the
-    `{{BASE}}` placeholders and `<!-- LARDER_BASE_META -->` marker in
+    `{{BASE}}` placeholders and `<!-- HILDINGTARIE_BASE_META -->` marker in
     `public/index.html`, use `assetUrl()`/`apiUrl()` in `client/core.js`, and use
     relative URLs in the web manifest. `BASE_PATH` (e.g. `/hildingtarie/`) must
     work with proxies that both strip and preserve the prefix.

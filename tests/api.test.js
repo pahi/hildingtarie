@@ -60,7 +60,7 @@ class Client {
   }
 }
 
-describe('Larder API', () => {
+describe('Hildingtarie API', () => {
   let db;
   let server;
   let base;
@@ -549,8 +549,8 @@ describe('Larder API', () => {
       { username: 'nobody-proxy', password: 'wrong-password' },
       {
         headers: {
-          origin: 'https://larder.example',
-          'x-forwarded-host': 'larder.example',
+          origin: 'https://hildingtarie.example',
+          'x-forwarded-host': 'hildingtarie.example',
           'x-forwarded-proto': 'https'
         }
       }
@@ -572,7 +572,7 @@ describe('Larder API', () => {
 
     const logout = await admin.post('/api/auth/logout', {});
     assert.equal(logout.status, 200);
-    assert.ok(logout.headers.getSetCookie().some((c) => /^larder_session=;/.test(c)));
+    assert.ok(logout.headers.getSetCookie().some((c) => /^hildingtarie_session=;/.test(c)));
     const me = await admin.get('/api/auth/me');
     assert.equal(me.data.user, null);
   });

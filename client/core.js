@@ -239,7 +239,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-const baseMeta = document.querySelector('meta[name="larder-base"]');
+const baseMeta = document.querySelector('meta[name="hildingtarie-base"]');
 const BASE_PREFIX = baseMeta && baseMeta.content ? baseMeta.content.replace(/\/$/, '') : '';
 
 export function assetUrl(relativePath) {

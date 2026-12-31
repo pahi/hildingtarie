@@ -4,6 +4,7 @@ const express = require('express');
 const { HttpError } = require('../errors');
 const {
   SESSION_COOKIE,
+  LEGACY_SESSION_COOKIE,
   SESSION_TTL_MS,
   hashPassword,
   verifyPassword,
@@ -42,16 +43,25 @@ function createAuthRouter({ db, auth, allowSignups, isSecure, loginLimiter }) {
         secure: isSecure(req)
       })
     );
-  }
-
-  function clearSessionCookie(req, res) {
     res.append(
       'Set-Cookie',
-      serializeCookie(SESSION_COOKIE, '', {
+      serializeCookie(LEGACY_SESSION_COOKIE, '', {
         maxAgeSeconds: 0,
         secure: isSecure(req)
       })
     );
+  }
+
+  function clearSessionCookie(req, res) {
+    for (const cookieName of [SESSION_COOKIE, LEGACY_SESSION_COOKIE]) {
+      res.append(
+        'Set-Cookie',
+        serializeCookie(cookieName, '', {
+          maxAgeSeconds: 0,
+          secure: isSecure(req)
+        })
+      );
+    }
   }
 
   router.get('/me', (req, res) => {

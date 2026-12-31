@@ -88,7 +88,7 @@ export function renderInventoryView() {
     <div class="page-head">
       <div>
         <h1>Inventory</h1>
-        <p class="lede">Everything in your shared larder, with stock counts updated as people scan.</p>
+        <p class="lede">Everything in your shared inventory, with stock counts updated as people scan.</p>
       </div>
       <div class="head-actions">
         <button type="button" class="btn btn-soft" id="btn-merge-products">${icon('merge')}<span>Merge products</span></button>
@@ -279,7 +279,7 @@ function renderInventoryList() {
     } else {
       list.innerHTML = emptyState(
         'inventory',
-        'Your larder is empty',
+        'Your inventory is empty',
         'Scan a barcode with your camera, or add a product by hand to get started.',
         `<a class="btn btn-soft" href="#/scan">${icon('scan')} Scan a product</a><button type="button" class="btn btn-primary" data-action="add-product">${icon('plus')} Add manually</button>`
       );

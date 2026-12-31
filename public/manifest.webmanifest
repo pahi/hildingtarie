@@ -1,6 +1,6 @@
 {
-  "name": "Larder — Home Inventory",
-  "short_name": "Larder",
+  "name": "Hildingtarie — Home Inventory",
+  "short_name": "Hildingtarie",
   "description": "A shared home inventory with iPhone barcode and QR camera scanning.",
   "start_url": "./#/scan",
   "scope": "./",

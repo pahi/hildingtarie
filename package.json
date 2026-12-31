@@ -1,8 +1,8 @@
 {
-  "name": "larder",
+  "name": "hildingtarie",
   "version": "1.0.0",
   "private": true,
-  "description": "Larder — a multi-user home inventory with camera barcode and QR scanning.",
+  "description": "Hildingtarie — a multi-user home inventory with camera barcode and QR scanning.",
   "main": "server/index.js",
   "license": "MIT",
   "engines": {

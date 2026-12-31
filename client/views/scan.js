@@ -216,7 +216,7 @@ async function startCamera() {
   if (!video) return false;
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     showScannerMessage(
-      'Camera scanning needs a secure HTTPS connection. Open Larder using its https:// address, or use “Scan from photo” or type the code below.'
+      'Camera scanning needs a secure HTTPS connection. Open Hildingtarie using its https:// address, or use “Scan from photo” or type the code below.'
     );
     return false;
   }

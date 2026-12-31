@@ -9,8 +9,8 @@ const { DatabaseSync } = require('node:sqlite');
 const { openDatabase } = require('../server/db');
 
 test('legacy databases gain created_by and backfill creators from first stock-in', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'larder-migration-'));
-  const dbPath = path.join(dir, 'larder.sqlite');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hildingtarie-migration-'));
+  const dbPath = path.join(dir, 'hildingtarie.sqlite');
   try {
     const raw = new DatabaseSync(dbPath);
     raw.exec(`

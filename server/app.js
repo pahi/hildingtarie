@@ -166,11 +166,11 @@ function createApp(options) {
   const baseMeta =
     normalizedBasePath === '/'
       ? ''
-      : `<meta name="larder-base" content="${escapeAttr(normalizedBasePath)}">`;
+      : `<meta name="hildingtarie-base" content="${escapeAttr(normalizedBasePath)}">`;
   const indexHtml = indexTemplate
     .split('{{BASE}}')
     .join(escapeAttr(assetPrefix))
-    .replace('<!-- LARDER_BASE_META -->', baseMeta);
+    .replace('<!-- HILDINGTARIE_BASE_META -->', baseMeta);
 
   const serveIndex = (req, res) => {
     res.setHeader('Cache-Control', 'no-cache');

@@ -2,7 +2,9 @@
 
 const crypto = require('node:crypto');
 
-const SESSION_COOKIE = 'larder_session';
+const SESSION_COOKIE = 'hildingtarie_session';
+// Accepted for existing browsers after the rename; cleared on next login/logout.
+const LEGACY_SESSION_COOKIE = 'larder_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SCRYPT_PARAMS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const SCRYPT_KEYLEN = 64;
@@ -118,7 +120,7 @@ function createAuth(db) {
 
   function authenticate(req) {
     const cookies = parseCookies(req.headers.cookie);
-    const token = cookies[SESSION_COOKIE];
+    const token = cookies[SESSION_COOKIE] || cookies[LEGACY_SESSION_COOKIE];
     if (!token) return null;
     const tokenHash = hashToken(token);
     const row = findSession.get(tokenHash);
@@ -158,6 +160,7 @@ function requireAuth(auth) {
 
 module.exports = {
   SESSION_COOKIE,
+  LEGACY_SESSION_COOKIE,
   SESSION_TTL_MS,
   hashPassword,
   verifyPassword,

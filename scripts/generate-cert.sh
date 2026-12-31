@@ -28,10 +28,10 @@ if [ -n "${EXTRA_SAN:-}" ]; then
 fi
 
 if [ ! -f "$CERT_DIR/ca.pem" ] || [ ! -f "$CERT_DIR/ca-key.pem" ]; then
-  echo "Creating a local Larder certificate authority…"
+  echo "Creating a local Hildingtarie certificate authority…"
   openssl genrsa -out "$CERT_DIR/ca-key.pem" 2048 >/dev/null 2>&1
   openssl req -x509 -new -key "$CERT_DIR/ca-key.pem" -sha256 -days 3650 \
-    -subj "/CN=Larder Local CA" \
+    -subj "/CN=Hildingtarie Local CA" \
     -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
     -addext "keyUsage=critical,keyCertSign,cRLSign" \
     -out "$CERT_DIR/ca.pem" >/dev/null 2>&1
@@ -42,7 +42,7 @@ fi
 echo "Issuing the server certificate…"
 
 openssl genrsa -out "$CERT_DIR/server-key.pem" 2048 >/dev/null 2>&1
-openssl req -new -key "$CERT_DIR/server-key.pem" -subj "/CN=Larder Local Server" \
+openssl req -new -key "$CERT_DIR/server-key.pem" -subj "/CN=Hildingtarie Local Server" \
   -out "$CERT_DIR/server.csr" >/dev/null 2>&1
 
 cat > "$CERT_DIR/server.ext" <<EOF
@@ -75,7 +75,7 @@ echo "  1. Start the HTTPS server:  npm run https"
 echo "  2. Send .cert/ca.pem to the iPhone (AirDrop is easiest) and install it:"
 echo "     Settings → Profile Downloaded → Install."
 echo "  3. Enable full trust: Settings → General → About → Certificate Trust Settings"
-echo "     → turn on full trust for “Larder Local CA”."
+echo "     → turn on full trust for “Hildingtarie Local CA”."
 echo "  4. Open the https:// Network address printed by the server and allow camera access."
 echo
 echo "If your network address changes later, run:"

@@ -66,7 +66,7 @@ describe('Optional open sign-ups and proxy-aware sessions', () => {
     assert.equal(first.res.status, 201);
     assert.equal(first.data.user.role, 'admin');
     const firstCookie = cookieHeader(first.res);
-    assert.match(firstCookie, /larder_session=/);
+    assert.match(firstCookie, /hildingtarie_session=/);
 
     const second = await post('/api/auth/register', {
       displayName: 'Second Member',
@@ -75,7 +75,7 @@ describe('Optional open sign-ups and proxy-aware sessions', () => {
     });
     assert.equal(second.res.status, 201);
     assert.equal(second.data.user.role, 'member');
-    assert.match(cookieHeader(second.res), /larder_session=/);
+    assert.match(cookieHeader(second.res), /hildingtarie_session=/);
 
     const secondMe = await (
       await fetch(base + '/api/auth/me', { headers: { cookie: cookieHeader(second.res) } })
@@ -84,17 +84,28 @@ describe('Optional open sign-ups and proxy-aware sessions', () => {
     assert.equal(secondMe.user.role, 'member');
     assert.equal(secondMe.allowSignups, true);
     assert.equal(secondMe.needsSetup, false);
+
+    // Existing browsers with the pre-rename cookie stay signed in, and the old
+    // cookie name is cleared on the next login response.
+    const sessionLine = cookieLines(second.res).find((line) => line.startsWith('hildingtarie_session='));
+    const token = sessionLine.split(';')[0].slice('hildingtarie_session='.length);
+    const legacyMe = await (
+      await fetch(base + '/api/auth/me', { headers: { cookie: `larder_session=${token}` } })
+    ).json();
+    assert.equal(legacyMe.user.username, 'second');
+    assert.equal(legacyMe.user.role, 'member');
   });
 
   it('marks the session cookie Secure when a trusted proxy terminates TLS', async () => {
     const login = await post(
       '/api/auth/login',
       { username: 'second', password: 'second-password-123' },
-      { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'larder.example' }
+      { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'hildingtarie.example' }
     );
     assert.equal(login.res.status, 200);
     const cookie = cookieAttributes(login.res);
-    assert.match(cookie, /larder_session=/);
+    assert.match(cookie, /hildingtarie_session=/);
+    assert.match(cookie, /larder_session=;/);
     assert.match(cookie, /;\s*Secure/i);
 
     // A direct plain-HTTP request from the same trusted proxy setup is not Secure.

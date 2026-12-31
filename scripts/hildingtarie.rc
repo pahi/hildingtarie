@@ -1,0 +1,90 @@
+#!/bin/sh
+#
+# FreeBSD rc.d script for Hildingtarie (https://example.org/hildingtarie/).
+#
+# Install and enable:
+#   install -m 755 /opt/hildingtarie/scripts/hildingtarie.rc /usr/local/etc/rc.d/hildingtarie
+#   sysrc hildingtarie_enable=YES
+#   service hildingtarie start
+#
+# Optional /etc/rc.conf settings (defaults shown):
+#   hildingtarie_dir="/opt/hildingtarie"
+#   hildingtarie_user="root"                  # daemon drops child privileges to this user
+#   hildingtarie_node="/usr/local/bin/node"
+#   hildingtarie_log="/var/log/hildingtarie.log"
+#   hildingtarie_build="YES"                  # rebuild client bundle before starting
+#
+# Logs:   tail -f /var/log/hildingtarie.log
+# Status: service hildingtarie status
+# Stop:   service hildingtarie stop (sends SIGTERM to node; server shuts down cleanly)
+
+# PROVIDE: hildingtarie
+# REQUIRE: LOGIN FILESYSTEMS
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="hildingtarie"
+desc="Hildingtarie home inventory server"
+rcvar="${name}_enable"
+
+load_rc_config "${name}"
+
+: ${hildingtarie_enable:="NO"}
+: ${hildingtarie_dir:="/opt/hildingtarie"}
+: ${hildingtarie_user:="root"}
+: ${hildingtarie_node:="/usr/local/bin/node"}
+: ${hildingtarie_log:="/var/log/hildingtarie.log"}
+: ${hildingtarie_build:="YES"}
+
+pidfile="/var/run/${name}.pid"
+command="/usr/sbin/daemon"
+# The daemon supervisor writes the child node PID to pidfile (-p), appends
+# stdout/stderr to the log (-o), and drops the child to hildingtarie_user (-u).
+# rc.subr verifies the child against the node binary (procname).
+hildingtarie_user_args=""
+if [ -n "${hildingtarie_user}" ] && [ "${hildingtarie_user}" != "root" ]; then
+	hildingtarie_user_args="-u ${hildingtarie_user}"
+fi
+
+# rc.d runs with a minimal PATH; make node's directory available to any child
+# tooling that looks up `node` by name.
+PATH="${hildingtarie_node%/*}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin${PATH:+:${PATH}}"
+export PATH
+
+command_args="-f -p ${pidfile} -o ${hildingtarie_log} -t ${name} ${hildingtarie_user_args} ${hildingtarie_node} --env-file-if-exists=.env server/index.js"
+procname="${hildingtarie_node}"
+hildingtarie_chdir="${hildingtarie_dir}"
+required_files="${hildingtarie_dir}/package.json ${hildingtarie_dir}/server/index.js"
+start_precmd="hildingtarie_prestart"
+
+hildingtarie_prestart()
+{
+	if [ ! -x "${hildingtarie_node}" ]; then
+		echo "hildingtarie: node binary not found or not executable: ${hildingtarie_node}" >&2
+		return 1
+	fi
+
+	if [ -n "${hildingtarie_user_args}" ] && ! id -u "${hildingtarie_user}" >/dev/null 2>&1; then
+		echo "hildingtarie: user does not exist: ${hildingtarie_user}" >&2
+		return 1
+	fi
+
+	if checkyesno "${name}_build"; then
+		if [ ! -f "${hildingtarie_dir}/scripts/build.mjs" ]; then
+			echo "hildingtarie: build script missing: ${hildingtarie_dir}/scripts/build.mjs" >&2
+			return 1
+		fi
+		echo "Building Hildingtarie client bundle..."
+		# Run the esbuild script with the configured Node directly. Do not rely
+		# on a shell PATH containing node (rc environments often omit /usr/local/bin).
+		(cd "${hildingtarie_dir}" && "${hildingtarie_node}" scripts/build.mjs) || return 1
+	elif [ ! -f "${hildingtarie_dir}/public/app.js" ]; then
+		echo "hildingtarie: ${hildingtarie_dir}/public/app.js is missing; run 'npm run build' or set hildingtarie_build=YES" >&2
+		return 1
+	fi
+
+	return 0
+}
+
+run_rc_command "$1"

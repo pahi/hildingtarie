@@ -35,7 +35,7 @@ function memberRowMarkup(user, isAdmin) {
     <span class="avatar ${avatarTone(user.id)}" aria-hidden="true">${esc(initials(user.displayName))}</span>
     <div class="member-info">
       <div class="member-name">${esc(user.displayName)}${user.role === 'admin' ? '<span class="badge badge-admin">Admin</span>' : ''}${isSelf ? '<span class="badge badge-you">You</span>' : ''}</div>
-      <div class="member-meta">@${esc(user.username)} · with Larder since ${esc(monthYearLabel(user.createdAt))}</div>
+      <div class="member-meta">@${esc(user.username)} · with Hildingtarie since ${esc(monthYearLabel(user.createdAt))}</div>
     </div>
     ${actions.length ? `<div class="member-actions">${actions.join('')}</div>` : ''}
   </li>`;

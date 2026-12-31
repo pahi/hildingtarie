@@ -52,13 +52,20 @@ function findLanAddresses() {
 const port = parsePort(process.env.PORT, 3000);
 const httpsPort = parsePort(process.env.HTTPS_PORT, 3443);
 const host = resolveBindHost(process.env);
+const dataDir = path.join(ROOT, 'data');
+const legacyDbPath = path.join(dataDir, 'larder.sqlite');
+const defaultDbPath = path.join(dataDir, 'hildingtarie.sqlite');
+// Existing installs may still have data/larder.sqlite from before the rename;
+// keep using it instead of silently creating a new empty database.
 const dbPath = process.env.DB_PATH
   ? process.env.DB_PATH === ':memory:'
     ? ':memory:'
     : path.resolve(ROOT, process.env.DB_PATH)
-  : path.join(ROOT, 'data', 'larder.sqlite');
+  : fs.existsSync(defaultDbPath) || !fs.existsSync(legacyDbPath)
+    ? defaultDbPath
+    : legacyDbPath;
 const allowSignups = envBool('ALLOW_SIGNUPS', false);
-const basePath = process.env.BASE_PATH || process.env.LARDER_BASE_PATH || '/';
+const basePath = process.env.BASE_PATH || process.env.HILDINGTARIE_BASE_PATH || process.env.LARDER_BASE_PATH || '/';
 const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
 const cookieSecure = parseCookieSecure(process.env.COOKIE_SECURE);
 
@@ -99,13 +106,13 @@ server.on('error', (err) => {
   } else if (err.code === 'EACCES') {
     console.error('  Permission denied. Use a port above 1024 or run with sufficient privileges.');
   } else if (err.code === 'EAI_ADDRFAMILY' || err.code === 'EAI_NONAME') {
-    console.error('  The bind address could not be resolved. Set LARDER_HOST to an IP address such as 0.0.0.0.');
+    console.error('  The bind address could not be resolved. Set HILDINGTARIE_HOST to an IP address such as 0.0.0.0.');
   }
   process.exit(1);
 });
 
 server.listen(activePort, host, () => {
-  console.log('\n  Larder is ready.\n');
+  console.log('\n  Hildingtarie is ready.\n');
   console.log(`  Local:   ${protocol}://localhost:${activePort}`);
   if (host === '0.0.0.0' || host === '::') {
     for (const address of findLanAddresses()) {
@@ -115,7 +122,7 @@ server.listen(activePort, host, () => {
   console.log(`  Database: ${dbPath}`);
   if (!tls) {
     console.log(
-      '\n  Note: the iPhone camera requires a secure page (HTTPS).\n  For phone scanning run "npm run https", or put Larder behind an HTTPS tunnel/proxy.\n'
+      '\n  Note: the iPhone camera requires a secure page (HTTPS).\n  For phone scanning run "npm run https", or put Hildingtarie behind an HTTPS tunnel/proxy.\n'
     );
   }
 });

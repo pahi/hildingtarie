@@ -315,7 +315,7 @@ function rotateCanvas(source, degrees) {
 export function cameraErrorMessage(err) {
   if (!err) return 'The camera could not be started.';
   if (err.name === 'InsecureContextError' || !window.isSecureContext) {
-    return 'Camera scanning needs a secure HTTPS connection. Open Larder using its https:// address, or use "Scan from photo" or the code field below.';
+    return 'Camera scanning needs a secure HTTPS connection. Open Hildingtarie using its https:// address, or use "Scan from photo" or the code field below.';
   }
   switch (err.name) {
     case 'NotAllowedError':

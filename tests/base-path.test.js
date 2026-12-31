@@ -49,13 +49,13 @@ describe('Hosting under a configured BASE_PATH subpath', () => {
       assert.equal(res.status, 200, requestPath);
       assert.match(res.headers.get('content-type'), /text\/html/);
       const html = await res.text();
-      assert.ok(html.includes('<meta name="larder-base" content="/hildingtarie/">'), requestPath);
+      assert.ok(html.includes('<meta name="hildingtarie-base" content="/hildingtarie/">'), requestPath);
       assert.ok(html.includes('href="/hildingtarie/styles.css"'), requestPath);
       assert.ok(html.includes('src="/hildingtarie/app.js"'), requestPath);
       assert.ok(html.includes('href="/hildingtarie/manifest.webmanifest"'), requestPath);
       assert.ok(html.includes('src="/hildingtarie/icons/icon.svg"'), requestPath);
       assert.ok(!html.includes('{{BASE}}'), requestPath);
-      assert.ok(!html.includes('LARDER_BASE_META'), requestPath);
+      assert.ok(!html.includes('HILDINGTARIE_BASE_META'), requestPath);
     }
   });
 
@@ -120,12 +120,12 @@ test('default root hosting keeps asset URLs relative and has no base meta tag', 
     const res = await fetch(ctx.base + '/');
     assert.equal(res.status, 200);
     const html = await res.text();
-    assert.ok(!html.includes('name="larder-base"'));
+    assert.ok(!html.includes('name="hildingtarie-base"'));
     assert.ok(html.includes('href="styles.css"'));
     assert.ok(html.includes('src="app.js"'));
     assert.ok(html.includes('href="manifest.webmanifest"'));
     assert.ok(!html.includes('{{BASE}}'));
-    assert.ok(!html.includes('LARDER_BASE_META'));
+    assert.ok(!html.includes('HILDINGTARIE_BASE_META'));
 
     const css = await fetch(ctx.base + '/styles.css');
     assert.equal(css.status, 200);
