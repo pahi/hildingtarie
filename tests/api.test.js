@@ -228,12 +228,15 @@ describe('Larder API', () => {
     assert.equal(created.data.product.unit, 'carton');
     assert.equal(created.data.product.reorderLevel, 1);
     assert.equal(created.data.product.status, 'ok');
+    assert.equal(created.data.product.createdByName, 'Bob');
+    assert.equal(created.data.product.createdByUsername, 'bob');
     milk = created.data.product;
 
     const lookup = await admin.get('/api/products/lookup?barcode=012345678905');
     assert.equal(lookup.status, 200);
     assert.equal(lookup.data.product.name, 'Whole Milk');
     assert.equal(lookup.data.product.quantity, 3);
+    assert.equal(lookup.data.product.createdByName, 'Bob');
 
     const lookup13 = await bob.get('/api/products/lookup?barcode=0012345678905');
     assert.equal(lookup13.status, 200);
@@ -288,6 +291,8 @@ describe('Larder API', () => {
     assert.equal(created.data.product.barcode, null);
     assert.equal(created.data.product.quantity, 6);
     assert.equal(created.data.product.status, 'ok');
+    assert.equal(created.data.product.createdByName, 'Alice');
+    assert.equal(created.data.product.createdByUsername, 'alice');
     apples = created.data.product;
 
     const second = await admin.post('/api/products', {
@@ -315,6 +320,9 @@ describe('Larder API', () => {
     assert.equal(all.status, 200);
     assert.equal(all.data.products.length, 3);
     assert.deepEqual(all.data.categories, ['Dairy', 'Produce']);
+    const byName = Object.fromEntries(all.data.products.map((product) => [product.name, product]));
+    assert.equal(byName['Whole Milk'].createdByName, 'Bob');
+    assert.equal(byName['Loose Apples'].createdByName, 'Alice');
 
     const milkSearch = await admin.get('/api/products?q=milk');
     assert.equal(milkSearch.data.products.length, 1);

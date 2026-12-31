@@ -40,8 +40,8 @@ function createProductsRouter({ db }) {
 
   const insertProduct = db.prepare(`
     INSERT INTO products
-      (barcode, name, brand, category, unit, quantity, reorder_level, notes, archived, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+      (barcode, name, brand, category, unit, quantity, reorder_level, notes, archived, created_at, updated_at, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
   `);
   const insertMovement = db.prepare(`
     INSERT INTO stock_movements (product_id, user_id, kind, quantity, note, created_at)
@@ -164,7 +164,8 @@ function createProductsRouter({ db }) {
           reorderLevel,
           notes,
           now,
-          now
+          now,
+          req.user.id
         );
       } catch (err) {
         if (isUniqueError(err)) {

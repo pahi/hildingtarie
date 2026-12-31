@@ -69,6 +69,7 @@ function productCardMarkup(product) {
       <div class="product-info">
         <h3 class="product-name">${esc(product.name)}</h3>
         <p class="product-meta">${product.brand ? `${esc(product.brand)} · ` : ''}${esc(product.category)}</p>
+        ${product.createdByName ? `<p class="product-audit-line">Added by ${esc(product.createdByName)}</p>` : ''}
         <p class="product-code">${codeMarkup}</p>
       </div>
     </div>
@@ -495,6 +496,7 @@ function openProductDialog(product) {
         <span class="product-qty-text"><strong>${product.quantity}</strong> ${esc(unit)} on hand</span>
       </div>
       <code class="barcode">${product.barcode ? esc(product.barcode) : (product.aliases && product.aliases.length ? `${product.aliases.length} linked code${product.aliases.length === 1 ? '' : 's'}` : 'No barcode')}</code>
+      <p class="product-audit">Added by <strong>${esc(product.createdByName || 'Unknown')}</strong>${product.createdByUsername ? ` <span class="muted">@${esc(product.createdByUsername)}</span>` : ''}</p>
     </div>
 
     <section class="dialog-section">
@@ -519,7 +521,7 @@ function openProductDialog(product) {
     <section class="dialog-section">
       <div class="section-head">
         <h3>Update stock</h3>
-        <span class="section-note">Recorded as ${esc(state.user.displayName)}</span>
+        <span class="section-note">Next change will be recorded by ${esc(state.user.displayName)} (you)</span>
       </div>
       <form id="product-stock-form" class="form-stack">
         <div class="segmented" role="group" aria-label="Stock action">

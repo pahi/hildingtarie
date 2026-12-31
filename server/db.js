@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS products (
   notes TEXT NOT NULL DEFAULT '',
   archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  created_by INTEGER REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_products_name ON products(name COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
@@ -72,6 +73,23 @@ function openDatabase(dbPath) {
   }
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+
+  // Migration for databases created before product creator attribution existed.
+  const productColumns = db.prepare('PRAGMA table_info(products)').all();
+  if (!productColumns.some((column) => column.name === 'created_by')) {
+    db.exec('ALTER TABLE products ADD COLUMN created_by INTEGER');
+    db.exec(`
+      UPDATE products
+      SET created_by = (
+        SELECT m.user_id
+        FROM stock_movements m
+        WHERE m.product_id = products.id AND m.kind = 'in'
+        ORDER BY m.created_at ASC, m.id ASC
+        LIMIT 1
+      )
+      WHERE created_by IS NULL
+    `);
+  }
   return db;
 }
 

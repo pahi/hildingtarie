@@ -19,13 +19,20 @@ function createCatalog(db) {
   );
   const insertAlias = db.prepare('INSERT INTO product_aliases (barcode, product_id, created_at) VALUES (?, ?, ?)');
   const deleteAlias = db.prepare('DELETE FROM product_aliases WHERE product_id = ? AND barcode = ?');
+  const getUser = db.prepare('SELECT display_name, username FROM users WHERE id = ?');
 
   function listAliasesFor(productId) {
     return listAliases.all(productId).map((row) => row.barcode);
   }
 
   function withAliases(row) {
-    return { ...serializeProduct(row), aliases: listAliasesFor(row.id) };
+    const creator = row.created_by ? getUser.get(row.created_by) : null;
+    return {
+      ...serializeProduct(row),
+      aliases: listAliasesFor(row.id),
+      createdByName: creator ? creator.display_name : null,
+      createdByUsername: creator ? creator.username : null
+    };
   }
 
   function findRowByBarcode(barcode) {

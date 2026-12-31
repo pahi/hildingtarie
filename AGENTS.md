@@ -59,7 +59,7 @@ on the server, ESM on the client, semicolons).
 | `client/views/team.js` | Member list, add member, role toggle, password reset dialog |
 | `public/` | Static shell, CSS, icons, manifest, built `app.js` (gitignored) |
 | `scripts/` | esbuild script, cert generation/HTTPS helper, optional icon generator, FreeBSD `larder.rc` service script |
-| `tests/api.test.js`, `tests/signup.test.js`, `tests/host.test.js`, `tests/base-path.test.js`, `tests/aliases.test.js` | Node test API/session/config/subpath/alias-merge suites |
+| `tests/api.test.js`, `tests/signup.test.js`, `tests/host.test.js`, `tests/base-path.test.js`, `tests/aliases.test.js`, `tests/migration.test.js` | Node test API/session/config/subpath/alias-merge/migration suites |
 | `README.md` | User-facing setup, iPhone HTTPS, config, backups, troubleshooting |
 
 ## Architecture notes
@@ -78,6 +78,13 @@ on the server, ESM on the client, semicolons).
   every change inserts a `stock_movements` row (`kind` `in`/`out`, signed by
   UI). Manual products may have `barcode = NULL`; stock changes for them go
   through `POST /api/products/:id/stock`, while scanning uses `POST /api/scan`.
+- **Creator attribution:** `products.created_by` stores the user who added the
+  product (set by both product creation paths); product responses expose
+  `createdByName`/`createdByUsername`. Stock changes keep their own `user_id` in
+  `stock_movements` and must never overwrite `products.created_by`. On opening
+  an older database, `server/db.js` adds `created_by` and backfills it from the
+  earliest `in` movement. The UI's “next change will be recorded by …” note
+  refers to `state.user`, while “Added by” uses the product's creator fields.
 - **Barcode aliases:** `products.barcode` is a product's primary code;
   additional equivalent codes live in `product_aliases` (globally unique across
   both tables). `server/catalog.js` resolves either code to the same product
@@ -202,6 +209,8 @@ on the server, ESM on the client, semicolons).
   and movement reassignment), manual alias add/remove, lookup/search by alias,
   linking unknown scanned codes while checking in/out, rollback on insufficient
   stock, primary barcode changes/conflicts, and products with only linked codes.
+- `tests/migration.test.js` verifies legacy databases gain `created_by` and that
+  it is backfilled from the earliest stock-in user, not a later stock movement.
 - Add or update API tests when changing server behaviour. There is no committed
   browser test suite; during development this app was exercised in Chromium
   with Playwright using generated EAN-13/QR images (photo path), a synthetic Y4M

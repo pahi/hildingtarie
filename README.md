@@ -152,6 +152,8 @@ The same milk can arrive with different pack barcodes. Larder can treat them as 
 
 A day-grouped timeline of every stock movement, showing the user, product, quantity, unit, time and note. Older movements load in pages.
 
+Each product also records who added it, so **Added by** on an item is different from who is signed in now. Stock changes are always recorded against the signed-in user carrying them out; the product dialog makes this distinction explicit.
+
 ### Team
 
 - All signed-in users can see the team list.

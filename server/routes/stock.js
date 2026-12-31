@@ -22,8 +22,8 @@ function createStockRouter({ db }) {
   const { getById, withAliases, findRowByBarcode, insertAlias } = catalog;
   const insertProduct = db.prepare(`
     INSERT INTO products
-      (barcode, name, brand, category, unit, quantity, reorder_level, notes, archived, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+      (barcode, name, brand, category, unit, quantity, reorder_level, notes, archived, created_at, updated_at, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
   `);
   const setQuantity = db.prepare('UPDATE products SET quantity = ?, updated_at = ? WHERE id = ?');
   const insertMovement = db.prepare(`
@@ -140,7 +140,8 @@ function createStockRouter({ db }) {
           newReorder,
           newNotes,
           now,
-          now
+          now,
+          req.user.id
         );
       } catch (err) {
         if (isUniqueError(err)) {

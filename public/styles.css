@@ -3290,3 +3290,33 @@ textarea:disabled {
     flex: 1 1 140px;
   }
 }
+
+
+/* ------------------------------------------------------- product audit trail */
+
+.product-audit-line {
+  margin: 0 0 3px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 550;
+  line-height: 1.35;
+}
+
+.product-dialog-summary > .product-audit {
+  flex-basis: 100%;
+  margin: -4px 0 0 58px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.product-audit strong {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .product-dialog-summary > .product-audit {
+    margin-left: 0;
+  }
+}
