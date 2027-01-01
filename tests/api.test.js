@@ -559,20 +559,38 @@ describe('Hildingtarie API', () => {
     assert.equal(proxied.data.code, 'BAD_CREDENTIALS');
   });
 
-  it('rate-limits repeated failed logins and logs out cleanly', async () => {
+  it('rate-limits failed logins across rotating and nonexistent usernames', async () => {
+    // Start from a clean failure budget for this IP (the CSRF test above made
+    // one failed login from 127.0.0.1).
+    const resetClient = new Client(base);
+    const resetLogin = await resetClient.post('/api/auth/login', { username: 'alice', password: PASSWORD });
+    assert.equal(resetLogin.status, 200);
+
     const attacker = new Client(base);
     for (let i = 0; i < 8; i++) {
-      const res = await attacker.post('/api/auth/login', { username: 'nobody', password: 'wrong-password' });
+      const res = await attacker.post('/api/auth/login', {
+        username: `nobody-${i}`,
+        password: 'wrong-password'
+      });
       assert.equal(res.status, 401);
     }
-    const blocked = await attacker.post('/api/auth/login', { username: 'nobody', password: 'wrong-password' });
+    // A brand-new nonexistent name from the same IP must still get 429.
+    const blocked = await attacker.post('/api/auth/login', {
+      username: 'nobody-final',
+      password: 'wrong-password'
+    });
     assert.equal(blocked.status, 429);
     assert.equal(blocked.data.code, 'TOO_MANY_ATTEMPTS');
     assert.ok(Number(blocked.headers.get('retry-after')) > 0);
 
+    // The locked IP is limited for real usernames too.
+    const realBlocked = await attacker.post('/api/auth/login', { username: 'alice', password: 'wrong-password' });
+    assert.equal(realBlocked.status, 429);
+
     const logout = await admin.post('/api/auth/logout', {});
     assert.equal(logout.status, 200);
-    assert.ok(logout.headers.getSetCookie().some((c) => /^hildingtarie_session=;/.test(c)));
+    assert.match(logout.headers.getSetCookie().join('\n'), /^hildingtarie_session=;/m);
+    assert.match(logout.headers.getSetCookie().join('\n'), /^larder_session=;/m);
     const me = await admin.get('/api/auth/me');
     assert.equal(me.data.user, null);
   });

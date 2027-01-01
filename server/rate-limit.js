@@ -2,7 +2,9 @@
 
 /**
  * Small in-memory brute-force guard for login attempts.
- * Keyed by client IP + username, pruned automatically.
+ * Keyed by client IP only: rotating or nonexistent usernames must share the
+ * same failure budget, otherwise they bypass the limiter entirely. Pruned
+ * automatically.
  */
 function createLoginRateLimiter({ maxAttempts = 8, windowMs = 15 * 60 * 1000, lockMs = 10 * 60 * 1000 } = {}) {
   const attempts = new Map();

@@ -123,7 +123,9 @@ function createAuthRouter({ db, auth, allowSignups, isSecure, loginLimiter }) {
     const body = req.body || {};
     const rawUsername = typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
-    const limiterKey = `${req.ip}|${rawUsername}`;
+    // One failure budget per client IP, regardless of whether the username
+    // exists; otherwise trying a fresh nonexistent name would never hit 429.
+    const limiterKey = req.ip || 'unknown';
     const limit = loginLimiter.check(limiterKey);
     if (!limit.allowed) {
       res.setHeader('Retry-After', String(limit.retryAfterSeconds));

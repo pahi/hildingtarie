@@ -217,7 +217,7 @@ There are no uploaded product images or other binary assets in the database.
 - Passwords are hashed with scrypt (per-user random salt). Sessions use random 256-bit tokens; only a SHA-256 hash of each token is stored server-side.
 - Session cookies are `HttpOnly`, `SameSite=Lax`, and `Secure` over HTTPS.
 - State-changing requests must be JSON and same-origin (`Origin` check), which protects against CSRF; there are no CORS headers.
-- Login failures are rate-limited by IP + username.
+- Login failures are rate-limited by client IP across all usernames, so rotating or nonexistent usernames cannot bypass the limit.
 - Responses have a restrictive Content-Security-Policy and camera permission is limited to same-origin.
 - Camera frames are decoded locally in the browser; no image or video leaves the device.
 - There is no email-based password recovery — an admin resets passwords from the Team page.

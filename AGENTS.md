@@ -71,6 +71,10 @@ on the server, ESM on the client, semicolons).
   256-bit values and only their SHA-256 is stored in `sessions`.
 - **Cookies:** `hildingtarie_session`, `HttpOnly`, `SameSite=Lax`, 30 days, `Secure`
   when `req.secure` (set `TRUST_PROXY=1` behind a TLS-terminating proxy).
+- **Login limiter:** `server/rate-limit.js` is keyed by client IP only, not
+  IP+username, so a nonexistent or rotating username cannot bypass HTTP 429.
+  Successful login clears the IP budget. Reset it in API tests by doing a
+  successful login after earlier failed-login tests.
 - **CSRF:** all mutating `/api` requests must be JSON (`Content-Type`) and, when
   `Origin` is present, its host must match `Host` (or `X-Forwarded-Host` when
   `trustProxy` is enabled). No CORS headers are sent.
